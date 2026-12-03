@@ -22,13 +22,15 @@ Set `BACKEND_URL` when the API is not on `http://localhost:8000`.
 pip install -r requirements.txt
 python init_db.py
 python -m pytest
+python scripts/generate_engine_fixtures.py   # after any progression rule change
+cd frontend && npm test                      # TypeScript engine parity
 ```
 
 ## Key Conventions
 
 - Keep UI logic in `frontend/`
 - Keep API orchestration in `api/`
-- Keep progression logic in `progression.py`
+- Keep progression logic in `progression.py`, mirrored in `frontend/src/lib/engine/` (keep both in lockstep)
 - Use `with get_session() as db:` for root DB operations
 - Database URL resolution in `api/db.py`: `DATABASE_URL` env var, then local SQLite fallback
 - Define models only in `api/db.py`; root `db.py` must stay a shim

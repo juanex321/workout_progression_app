@@ -55,6 +55,15 @@ Main entry points:
 
 - `progression.py::recommend_weights_and_reps`
 - `progression.py::adjust_sets_based_on_feedback`
+- `progression.py::gather_progression_context` + `recommend_from_context`: plain-data contract
+
+TypeScript engine (migration step 2, not yet used by the app):
+
+- `frontend/src/lib/engine/` is a pure port of the progression core and `plan.py`
+- `scripts/generate_engine_fixtures.py` records Python inputs/outputs to
+  `frontend/src/lib/engine/fixtures/progression.json`; `npm test` must match them all
+- After changing any progression rule, update both engines and regenerate the
+  fixtures; `test_engine_fixtures.py` fails while they are stale
 
 ## Runtime and Env
 
@@ -88,7 +97,7 @@ Useful commands:
 `.github/workflows/ci.yml` runs on every PR and on pushes to `main`:
 
 - Backend: `python -m pytest` on Python 3.12 (production runtime) with `DATABASE_URL` empty
-- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm run build`
+- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm test` (engine parity), `npm run build`
 
 PRs merge to `main` only after CI is green.
 
