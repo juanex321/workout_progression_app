@@ -65,8 +65,10 @@ Frontend:
 
 Backend:
 
-- `api` runs as FastAPI
-- Hosted DB should be supplied through `DATABASE_URL`
+- `api` runs as FastAPI on Vercel (project `workout-progression-api-candidate`, Python 3.12)
+- Deployed manually via `scripts/package_vercel_api.py`; merging to `main` does not redeploy it
+- Render (`render.yaml`) is kept as a rollback target; frontend Preview/Development `BACKEND_URL` points there
+- Hosted DB (Neon) is supplied through `DATABASE_URL`
 
 DB URL resolution (`api/db.py`):
 
@@ -85,7 +87,7 @@ Useful commands:
 
 `.github/workflows/ci.yml` runs on every PR and on pushes to `main`:
 
-- Backend: `python -m pytest` on Python 3.11 with `DATABASE_URL` empty
+- Backend: `python -m pytest` on Python 3.12 (production runtime) with `DATABASE_URL` empty
 - Frontend: `npm run lint`, `npx tsc --noEmit`, `npm run build`
 
 PRs merge to `main` only after CI is green.
