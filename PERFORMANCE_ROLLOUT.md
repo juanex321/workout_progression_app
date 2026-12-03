@@ -15,8 +15,8 @@ sets, retaining complete sets for each selected session.
   saving, draft restoration without localStorage, set saving, completion, and
   previous/next navigation.
 
-Run Python test modules in separate processes when mixing root-model tests with
-API-model tests: both stacks use bare `db`/`services` imports.
+All Python test modules can run together (`python -m pytest`): root `db.py` is a
+shim that loads `api/db.py`, so there is a single model stack.
 
 ```powershell
 python -m pytest test_mev_progression.py test_set_progression.py -q

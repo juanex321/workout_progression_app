@@ -1,8 +1,5 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
-
 from alembic import context
 
 # Import our database configuration
@@ -18,8 +15,12 @@ from db import Base, engine
 # access to the values within the .ini file in use.
 config = context.config
 
-# Set the database URL from our db.py configuration
-config.set_main_option('sqlalchemy.url', str(engine.url))
+# Set the database URL from our db.py configuration. str(engine.url) masks the
+# password as "***", so render it in full; escape "%" for configparser.
+config.set_main_option(
+    'sqlalchemy.url',
+    engine.url.render_as_string(hide_password=False).replace('%', '%%'),
+)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -68,13 +69,9 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
-
-    with connectable.connect() as connection:
+    # Reuse the app engine so driver/TLS connect_args (e.g. pg8000 + Neon) match
+    # what the API uses at runtime.
+    with engine.connect() as connection:
         context.configure(
             connection=connection, target_metadata=target_metadata
         )
