@@ -131,6 +131,10 @@ SQLite database (`workout.db`) is created automatically for local dev.
 The frontend reaches the API through the `/api/*` rewrite in `frontend/next.config.js`,
 which forwards to `BACKEND_URL`. Merging to `main` does **not** redeploy the API.
 
+A TypeScript port of the API also ships inside the frontend (`frontend/src/app/api`). It is
+off by default; setting `API_MODE=next` (plus `DATABASE_URL`) on the frontend project makes it
+answer `/api/*` instead of the FastAPI backend. Unset it and redeploy to roll back.
+
 ## Configuration
 
 Edit `plan.py` to customize:

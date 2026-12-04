@@ -23,13 +23,14 @@ pip install -r requirements.txt
 python init_db.py
 python -m pytest
 python scripts/generate_engine_fixtures.py   # after any progression rule change
-cd frontend && npm test                      # TypeScript engine parity
+TEST_DATABASE_URL=postgresql://.../workout_test python scripts/generate_api_fixtures.py  # after API changes
+cd frontend && TEST_DATABASE_URL=... npm test  # engine + API parity
 ```
 
 ## Key Conventions
 
 - Keep UI logic in `frontend/`
-- Keep API orchestration in `api/`
+- Keep API orchestration in `api/`, mirrored in `frontend/src/server/` + `frontend/src/app/api/` (keep both in lockstep until the Python API is retired)
 - Keep progression logic in `progression.py`, mirrored in `frontend/src/lib/engine/` (keep both in lockstep)
 - Use `with get_session() as db:` for root DB operations
 - Database URL resolution in `api/db.py`: `DATABASE_URL` env var, then local SQLite fallback

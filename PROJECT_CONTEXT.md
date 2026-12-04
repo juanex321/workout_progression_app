@@ -70,7 +70,21 @@ TypeScript engine (migration step 2, not yet used by the app):
 Frontend:
 
 - `frontend` runs on Vercel
-- `frontend/next.config.js` rewrites `/api/*` to `BACKEND_URL`
+- `API_MODE` (build-time env) picks who answers `/api/*`:
+  - `python` (default): `frontend/next.config.js` forwards to `BACKEND_URL` (FastAPI)
+  - `next`: the TypeScript route handlers in `frontend/src/app/api` answer, using `DATABASE_URL`
+- Rollback from `next` = unset `API_MODE` and redeploy
+
+Next.js API (migration step 3, off by default):
+
+- `frontend/src/server/` ports `api/` (services, workout-data assembly, progression queries)
+  on plain parameterized SQL via `pg`; recommendations use `frontend/src/lib/engine`
+- `scripts/generate_api_fixtures.py` drives the FastAPI app through simulated training blocks
+  on a throwaway Postgres (`TEST_DATABASE_URL`, name must contain "test") and records every
+  request/response to `frontend/src/server/fixtures/api.json`
+- `frontend/src/server/api.test.ts` replays them against the route handlers; responses must match
+- After changing API behaviour, change both APIs and regenerate; `test_api_fixtures.py` fails while stale
+- The schema is still owned by `api/db.py` + Alembic; the TypeScript API never creates tables
 
 Backend:
 
@@ -96,8 +110,8 @@ Useful commands:
 
 `.github/workflows/ci.yml` runs on every PR and on pushes to `main`:
 
-- Backend: `python -m pytest` on Python 3.12 (production runtime) with `DATABASE_URL` empty
-- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm test` (engine parity), `npm run build`
+- Backend: `python -m pytest` on Python 3.12 (production runtime) with `DATABASE_URL` empty and a Postgres service as `TEST_DATABASE_URL`
+- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm test` (engine + API parity, with Postgres), `npm run build` in both API modes
 
 PRs merge to `main` only after CI is green.
 
