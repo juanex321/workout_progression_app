@@ -13,24 +13,43 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: workout_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"  # matches render.yaml
+          python-version: "3.12"  # matches the Vercel API runtime
           cache: pip
           cache-dependency-path: |
             requirements.txt
             api/requirements.txt
       - run: pip install -r requirements.txt
-      # Tests use in-memory/temporary SQLite and must never see a real database.
+      # Tests use SQLite or the throwaway CI Postgres and must never see a real database.
       - run: python -m pytest -q
         env:
           DATABASE_URL: ""
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/workout_test
 
   frontend:
-    name: Frontend lint, typecheck, build
+    name: Frontend lint, typecheck, test, build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: workout_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: frontend
@@ -44,4 +63,11 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
+      # Engine and API parity tests against Python-generated fixtures.
+      - run: npm test
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/workout_test
       - run: npm run build
+      - run: npm run build
+        env:
+          API_MODE: next

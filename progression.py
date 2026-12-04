@@ -192,6 +192,11 @@ def _allocate_muscle_sets_to_exercise(
 ) -> int:
     """Allocate a muscle total approximately 70/30 between main and secondary work."""
     secondary_count = _muscle_secondary_count(db, we, muscle_group, session_exercise_names)
+    return allocate_muscle_sets(total_sets, secondary_count, is_finisher(we))
+
+
+def allocate_muscle_sets(total_sets: int, secondary_count: int, finisher: bool) -> int:
+    """Pure core of the 70/30 split: this exercise's share of a muscle total."""
     if secondary_count == 0:
         return max(MIN_SETS, int(total_sets))
 
@@ -200,7 +205,8 @@ def _allocate_muscle_sets_to_exercise(
     main_sets = max(MIN_SETS, min(main_sets, total_sets - secondary_count))
     secondary_sets = total_sets - main_sets
 
-    if is_finisher(we):
+    if finisher:
+        # Python round() is half-to-even; the TypeScript port mirrors this.
         return max(MIN_SETS, int(round(secondary_sets / secondary_count)))
     return main_sets
 
@@ -355,7 +361,11 @@ def get_feedback_summary(db: OrmSession, muscle_group: str) -> str:
     if not muscle_group:
         return "No feedback data"
 
-    fb_list = get_recent_muscle_group_feedback(db, muscle_group, limit=3)
+    return feedback_summary(get_recent_muscle_group_feedback(db, muscle_group, limit=3))
+
+
+def feedback_summary(fb_list) -> str:
+    """Pure core of get_feedback_summary; fb_list items need soreness/pump/workload."""
     if not fb_list:
         return "No recent feedback"
 
@@ -386,8 +396,11 @@ def get_feedback_summary(db: OrmSession, muscle_group: str) -> str:
 
 
 def is_finisher(we: WorkoutExercise) -> bool:
-    name = (we.exercise.name or "").strip()
-    return name in FINISHER_NAMES
+    return is_finisher_name(we.exercise.name)
+
+
+def is_finisher_name(name: str | None) -> bool:
+    return (name or "").strip() in FINISHER_NAMES
 
 
 def compute_feedback_adjustment(
@@ -403,11 +416,28 @@ def compute_feedback_adjustment(
            previous exposure, with manageable workload
          0 otherwise
     """
+    today, fb_list = _adjustment_feedback(db, muscle_group, session_id)
+    return feedback_adjustment(today, fb_list)
+
+
+def _adjustment_feedback(db: OrmSession, muscle_group: str, session_id: int | None):
+    """(today's soreness feedback, recent completed feedback excluding today)."""
     today = get_session_soreness_feedback(db, muscle_group, session_id) if session_id else None
     fb_list = [
         fb for fb in get_recent_muscle_group_feedback(db, muscle_group, limit=3)
         if session_id is None or fb.session_id != session_id
     ]
+    return today, fb_list
+
+
+def feedback_adjustment(today, fb_list) -> int:
+    """
+    Pure core of compute_feedback_adjustment.
+
+    today: this session's soreness feedback (or None); fb_list: recent completed
+    feedback for the muscle, most recent first, excluding this session. Items need
+    soreness, recovery_days and workload.
+    """
     recent_two = fb_list[:2]
 
     if _recovered_slow(today):
@@ -449,35 +479,47 @@ def adjust_sets_based_on_feedback(
 
     """
     muscle_group = we.exercise.muscle_group if we.exercise and we.exercise.muscle_group else None
-    total_min = get_muscle_volume_minimum(muscle_group)
 
     # Rule A: Anchor to last session's actual sets performed
     history = get_last_n_muscle_group_set_counts(db, muscle_group, n=1) if muscle_group else []
-
     if not history:
         min_sets, _ = get_exercise_set_bounds(db, we)
         s_reco = max(min_sets, int(we.target_sets or MIN_SETS))
-        if we.target_sets != s_reco:
-            we.target_sets = int(s_reco)
-            db.add(we)
-        return int(s_reco)
-
-    total_anchor = history[0]
-
-    # Rule C: Compute the user-feedback adjustment direction.
-    adj = compute_feedback_adjustment(db, muscle_group, session_id) if muscle_group else 0
-
-    # Rule B: Apply the ±1 feedback adjustment with a minimum but no ceiling.
-    target_total = max(total_min, total_anchor + adj)
-    s_reco = _allocate_muscle_sets_to_exercise(
-        db, we, muscle_group, target_total, session_exercise_names
-    )
+    else:
+        # Rule C: Compute the user-feedback adjustment direction.
+        adj = compute_feedback_adjustment(db, muscle_group, session_id) if muscle_group else 0
+        # Rule B: Apply the ±1 feedback adjustment with a minimum but no ceiling.
+        target_total = max(get_muscle_volume_minimum(muscle_group), history[0] + adj)
+        s_reco = _allocate_muscle_sets_to_exercise(
+            db, we, muscle_group, target_total, session_exercise_names
+        )
 
     if s_reco != we.target_sets:
         we.target_sets = int(s_reco)
         db.add(we)
 
     return int(s_reco)
+
+
+def target_sets_from_context(context: dict) -> int:
+    """Pure equivalent of adjust_sets_based_on_feedback (rules A-C above), from a context."""
+    muscle_group = context["muscle_group"]
+    last_total = context["last_muscle_total"]
+
+    # Rule A: Anchor to last exposure's actual sets; without history use the stored start.
+    if last_total is None:
+        return max(MIN_SETS, int(context["stored_target_sets"] or MIN_SETS))
+
+    # Rule C: Compute the user-feedback adjustment direction.
+    adj = feedback_adjustment(
+        context["today_feedback"], context["recent_feedback"]
+    ) if muscle_group else 0
+
+    # Rule B: Apply the ±1 feedback adjustment with a minimum but no ceiling.
+    target_total = max(get_muscle_volume_minimum(muscle_group), last_total + adj)
+    return allocate_muscle_sets(
+        target_total, context["secondary_count"], is_finisher_name(context["exercise_name"])
+    )
 
 
 def calculate_target_reps(we: WorkoutExercise, last_sets: List[Set] | None) -> int:
@@ -497,9 +539,14 @@ def calculate_target_reps(we: WorkoutExercise, last_sets: List[Set] | None) -> i
     Returns:
         Target reps for next session
     """
+    return target_reps_from(we.target_reps, last_sets)
+
+
+def target_reps_from(stored_target_reps: int | None, last_sets) -> int:
+    """Pure core of calculate_target_reps; last_sets items need set_number and reps."""
     if not last_sets:
         # No history - use stored target or default
-        return we.target_reps or 10
+        return stored_target_reps or 10
 
     # Get first set from last session (strongest/freshest set)
     first_set = min(last_sets, key=lambda s: s.set_number)
@@ -510,6 +557,110 @@ def calculate_target_reps(we: WorkoutExercise, last_sets: List[Set] | None) -> i
     target_reps = max(target_reps, MIN_TARGET_REPS)
 
     return int(target_reps)
+
+
+# ------- pure context (shared contract with the TypeScript engine) -------
+
+def _feedback_dict(fb: Feedback | None) -> dict | None:
+    if fb is None:
+        return None
+    return {
+        "soreness": fb.soreness,
+        "recovery_days": fb.recovery_days,
+        "pump": fb.pump,
+        "workload": fb.workload,
+    }
+
+
+def gather_progression_context(
+    db: OrmSession,
+    we: WorkoutExercise,
+    session_exercise_names: list[str] | None = None,
+    session_id: int | None = None,
+) -> dict:
+    """
+    Collect every database fact the recommendation needs as plain data.
+
+    The result is JSON-serializable and is the exact input of
+    recommend_from_context, mirrored by frontend/src/lib/engine.
+    """
+    exercise = we.exercise
+    muscle_group = exercise.muscle_group if exercise and exercise.muscle_group else None
+    exercise_name = exercise.name if exercise else ""
+
+    history = get_last_n_muscle_group_set_counts(db, muscle_group, n=1) if muscle_group else []
+    last_total = int(history[0]) if history else None
+
+    today, recent = (None, [])
+    secondary_count = 0
+    if muscle_group and last_total is not None:
+        today, recent = _adjustment_feedback(db, muscle_group, session_id)
+        secondary_count = _muscle_secondary_count(db, we, muscle_group, session_exercise_names)
+
+    _, last_sets = get_last_session_sets(db, we.id)
+
+    return {
+        "exercise_name": exercise_name,
+        "muscle_group": muscle_group,
+        "stored_target_sets": we.target_sets,
+        "stored_target_reps": we.target_reps,
+        "last_muscle_total": last_total,
+        "secondary_count": secondary_count,
+        "today_feedback": _feedback_dict(today),
+        "recent_feedback": [_feedback_dict(fb) for fb in recent],
+        "last_session_sets": None if not last_sets else [
+            {"set_number": st.set_number, "weight": st.weight, "reps": st.reps}
+            for st in last_sets
+        ],
+    }
+
+
+class _Row:
+    """Attribute access over a context dict entry for the shared helpers."""
+
+    def __init__(self, data: dict):
+        self.__dict__.update(data)
+
+
+def recommend_from_context(context: dict) -> dict:
+    """Pure recommendation: {"target_sets": int, "rows": [...]} from a context dict."""
+    ctx = dict(context)
+    ctx["today_feedback"] = _Row(ctx["today_feedback"]) if ctx["today_feedback"] else None
+    ctx["recent_feedback"] = [_Row(fb) for fb in ctx["recent_feedback"]]
+    last_sets = [_Row(st) for st in ctx["last_session_sets"]] if ctx["last_session_sets"] else None
+
+    # 1) volume adjustment (primary progression)
+    target_sets = target_sets_from_context(ctx)
+
+    # 2) rep calculation based on last session's first-set performance
+    target_reps = target_reps_from(ctx["stored_target_reps"], last_sets)
+
+    rows = build_plan_rows(target_sets, target_reps, last_sets, ctx["exercise_name"])
+    return {"target_sets": int(target_sets), "rows": rows}
+
+
+def build_plan_rows(target_sets: int, target_reps: int, last_sets, exercise_name: str) -> list[dict]:
+    """Carry the last weight forward and apply the fatigue model to each set."""
+    # Weight — always carry forward last session's weight, no auto-cut
+    if not last_sets:
+        next_weight = INITIAL_EXERCISE_WEIGHTS.get(exercise_name, DEFAULT_BASE_WEIGHT)
+    else:
+        next_weight = last_sets[0].weight or DEFAULT_BASE_WEIGHT
+
+    rows: list[dict] = []
+    for i in range(1, int(target_sets) + 1):
+        sets_of_fatigue = i - 1
+        fatigued_reps = target_reps - (sets_of_fatigue * FATIGUE_REP_DROP_PER_SET)
+        set_reps = max(fatigued_reps, MIN_REPS_FLOOR)
+
+        rows.append({
+            "set_number": i,
+            "weight": round(float(next_weight), 1),
+            "reps": int(set_reps),
+            "done": False,
+        })
+
+    return rows
 
 
 # ------- main API -------
@@ -531,12 +682,11 @@ def recommend_weights_and_reps(
     3. Carry forward last session's weight unchanged (user controls weight increases).
     4. Return rows ready for API serialization and UI rendering. Every set is
        trained to failure - there's no reps-in-reserve target.
-    """
-    # Get muscle group from exercise if not provided
-    if muscle_group is None:
-        muscle_group = we.exercise.muscle_group if we.exercise and we.exercise.muscle_group else None
 
-    # 1) volume adjustment (primary progression)
+    muscle_group is accepted for backward compatibility; the exercise's own
+    muscle group is always used.
+    """
+    # 1) volume adjustment (primary progression); also persists we.target_sets
     target_sets = adjust_sets_based_on_feedback(db, we, session_exercise_names, session_id)
 
     # 2) get last session data
@@ -545,25 +695,5 @@ def recommend_weights_and_reps(
     # 3) rep calculation based on last session's first-set performance
     target_reps = calculate_target_reps(we, last_sets)
 
-    # 4) weight — always carry forward last session's weight, no auto-cut
-    if not last_sets:
-        exercise_name = we.exercise.name if we.exercise else ""
-        next_weight = INITIAL_EXERCISE_WEIGHTS.get(exercise_name, DEFAULT_BASE_WEIGHT)
-    else:
-        next_weight = last_sets[0].weight or DEFAULT_BASE_WEIGHT
-
-    # 5) build plan rows with fatigue model
-    rows: list[dict] = []
-    for i in range(1, int(target_sets) + 1):
-        sets_of_fatigue = i - 1
-        fatigued_reps = target_reps - (sets_of_fatigue * FATIGUE_REP_DROP_PER_SET)
-        set_reps = max(fatigued_reps, MIN_REPS_FLOOR)
-
-        rows.append({
-            "set_number": i,
-            "weight": round(float(next_weight), 1),
-            "reps": int(set_reps),
-            "done": False,
-        })
-
-    return rows
+    # 4) weight carry-forward and fatigue model
+    return build_plan_rows(target_sets, target_reps, last_sets, we.exercise.name if we.exercise else "")

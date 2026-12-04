@@ -1,5 +1,9 @@
 # Hosting Migration: Railway → Free Stack (Neon + Render + Vercel)
 
+> **Historical.** This records the move off Railway. The production API has since
+> moved from Render to Vercel; Render is kept only as a rollback target. See the
+> "Deployment" section of `README.md` for the current setup.
+
 ## Overview
 
 | Service       | Old (Railway)     | New (Free)                  |

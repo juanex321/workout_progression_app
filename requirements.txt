@@ -3,3 +3,5 @@
 -r api/requirements.txt
 alembic>=1.13.0
 pytest>=8.0.0
+# FastAPI TestClient (used by scripts/generate_api_fixtures.py).
+httpx2>=2.13.0

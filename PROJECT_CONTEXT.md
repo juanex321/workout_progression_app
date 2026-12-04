@@ -55,18 +55,43 @@ Main entry points:
 
 - `progression.py::recommend_weights_and_reps`
 - `progression.py::adjust_sets_based_on_feedback`
+- `progression.py::gather_progression_context` + `recommend_from_context`: plain-data contract
+
+TypeScript engine (migration step 2, not yet used by the app):
+
+- `frontend/src/lib/engine/` is a pure port of the progression core and `plan.py`
+- `scripts/generate_engine_fixtures.py` records Python inputs/outputs to
+  `frontend/src/lib/engine/fixtures/progression.json`; `npm test` must match them all
+- After changing any progression rule, update both engines and regenerate the
+  fixtures; `test_engine_fixtures.py` fails while they are stale
 
 ## Runtime and Env
 
 Frontend:
 
 - `frontend` runs on Vercel
-- `frontend/next.config.js` rewrites `/api/*` to `BACKEND_URL`
+- `API_MODE` (build-time env) picks who answers `/api/*`:
+  - `python` (default): `frontend/next.config.js` forwards to `BACKEND_URL` (FastAPI)
+  - `next`: the TypeScript route handlers in `frontend/src/app/api` answer, using `DATABASE_URL`
+- Rollback from `next` = unset `API_MODE` and redeploy
+
+Next.js API (migration step 3, off by default):
+
+- `frontend/src/server/` ports `api/` (services, workout-data assembly, progression queries)
+  on plain parameterized SQL via `pg`; recommendations use `frontend/src/lib/engine`
+- `scripts/generate_api_fixtures.py` drives the FastAPI app through simulated training blocks
+  on a throwaway Postgres (`TEST_DATABASE_URL`, name must contain "test") and records every
+  request/response to `frontend/src/server/fixtures/api.json`
+- `frontend/src/server/api.test.ts` replays them against the route handlers; responses must match
+- After changing API behaviour, change both APIs and regenerate; `test_api_fixtures.py` fails while stale
+- The schema is still owned by `api/db.py` + Alembic; the TypeScript API never creates tables
 
 Backend:
 
-- `api` runs as FastAPI
-- Hosted DB should be supplied through `DATABASE_URL`
+- `api` runs as FastAPI on Vercel (project `workout-progression-api-candidate`, Python 3.12)
+- Deployed manually via `scripts/package_vercel_api.py`; merging to `main` does not redeploy it
+- Render (`render.yaml`) is kept as a rollback target; frontend Preview/Development `BACKEND_URL` points there
+- Hosted DB (Neon) is supplied through `DATABASE_URL`
 
 DB URL resolution (`api/db.py`):
 
@@ -85,8 +110,8 @@ Useful commands:
 
 `.github/workflows/ci.yml` runs on every PR and on pushes to `main`:
 
-- Backend: `python -m pytest` on Python 3.11 with `DATABASE_URL` empty
-- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm run build`
+- Backend: `python -m pytest` on Python 3.12 (production runtime) with `DATABASE_URL` empty and a Postgres service as `TEST_DATABASE_URL`
+- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm test` (engine + API parity, with Postgres), `npm run build` in both API modes
 
 PRs merge to `main` only after CI is green.
 
