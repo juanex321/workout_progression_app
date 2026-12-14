@@ -115,3 +115,16 @@ export interface SaveDraftRequest {
   workout_exercise_id: number;
   rows: DraftSetRow[];
 }
+
+export interface WorkoutSummary {
+  headline: string;
+  highlights: string[];
+  watch: string[];
+  next_time: string[];
+}
+
+export interface SummaryResponse {
+  session_id: number;
+  model: string;
+  summary: WorkoutSummary;
+}

@@ -103,6 +103,19 @@ Offline-first logging (migration step 4, `frontend/src/lib/offline/`):
 - `SyncStatus` shows queued/syncing/refused changes; hidden when everything is synced
 - If a write endpoint's behaviour changes, update `applyWrite.ts` to match
 
+Post-workout summary (`frontend/src/server/summary.ts`, Next.js API only):
+
+- `POST /api/sessions/{id}/summary` (finished sessions only, else 409) builds compact facts
+  (today's sets, the sets from the last time each exercise was done, feedback labels) and asks
+  Claude (`claude-opus-5-5`, structured JSON output, server-side refusal fallback) for a recap:
+  headline, wins, things to watch, targets for next time
+- Needs `ANTHROPIC_API_KEY` (Sensitive var on the frontend Vercel project); without it the route
+  answers 503 and the card says summaries aren't available
+- Nothing is stored server-side: the phone keeps each summary in localStorage
+  (`workout_summary_v1:{sessionId}`), so it is generated once per session per device
+- The summary card opens automatically after Finish; past finished sessions show a
+  "Summarize this session" button. Not available in `API_MODE=python` (no FastAPI route)
+
 Next.js API (migration step 3, live in production):
 
 - `frontend/src/server/` ports `api/` (services, workout-data assembly, progression queries)

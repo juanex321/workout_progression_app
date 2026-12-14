@@ -5,6 +5,7 @@ import type {
   SaveDraftRequest,
   FeedbackRequest,
   SorenessRequest,
+  SummaryResponse,
 } from "./types";
 
 const BASE = "/api";
@@ -101,6 +102,11 @@ export const api = {
 
   saveSoreness(req: SorenessRequest): Promise<{ status: string }> {
     return postJSON(`${BASE}/feedback/soreness`, req);
+  },
+
+  // Generating takes a while; the route allows up to 60 seconds.
+  getSummary(sessionId: number): Promise<SummaryResponse> {
+    return fetchJSON(`${BASE}/sessions/${sessionId}/summary`, { method: "POST", timeoutMs: 65_000 });
   },
 
   completeSession(sessionId: number): Promise<SessionResponse> {

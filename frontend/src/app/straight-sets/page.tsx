@@ -6,6 +6,7 @@ import { SessionHeader } from "@/components/SessionHeader";
 import { MuscleGroupCard } from "@/components/MuscleGroupCard";
 import { FinishButton } from "@/components/FinishButton";
 import { SyncStatus } from "@/components/SyncStatus";
+import { WorkoutSummaryCard } from "@/components/WorkoutSummaryCard";
 
 const SLOW_LOAD_MS = 3000;
 
@@ -54,6 +55,8 @@ export default function StraightSetsPage() {
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [isNavigating, setIsNavigating] = useState(false);
   const [navigationError, setNavigationError] = useState<string | null>(null);
+  // The session just finished, whose summary shows above the next one.
+  const [finished, setFinished] = useState<{ id: number; number: number } | null>(null);
 
   const {
     data: currentSession,
@@ -132,6 +135,24 @@ export default function StraightSetsPage() {
 
       <SyncStatus showingSavedCopy={!!workoutData?._offline} />
 
+      {finished && finished.id !== workoutData?.session_id && (
+        <WorkoutSummaryCard
+          key={`finished-${finished.id}`}
+          sessionId={finished.id}
+          sessionNumber={finished.number}
+          autoGenerate
+          onDismiss={() => setFinished(null)}
+        />
+      )}
+
+      {workoutData?.completed === 1 && !workoutData._offline && (
+        <WorkoutSummaryCard
+          key={`past-${workoutData.session_id}`}
+          sessionId={workoutData.session_id}
+          sessionNumber={workoutData.session_number}
+        />
+      )}
+
       {navigationError && (
         <p className="mb-4 text-center text-sm text-red-400">{navigationError}</p>
       )}
@@ -164,6 +185,7 @@ export default function StraightSetsPage() {
               sessionId={workoutData.session_id}
               muscleGroups={workoutData.muscle_groups}
               onFinished={(nextSession) => {
+                setFinished({ id: workoutData.session_id, number: workoutData.session_number });
                 setSessionNumber(nextSession.session_number);
                 setSessionId(nextSession.session_id);
               }}

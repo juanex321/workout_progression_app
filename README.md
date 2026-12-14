@@ -125,6 +125,7 @@ SQLite database (`workout.db`) is created automatically for local dev.
 |-------|---------------|----------------|
 | Frontend + API (`frontend/`, API in `frontend/src/app/api`) | Vercel project `workout-progression-app` | Automatically from GitHub (previews per PR, production from `main`) |
 | Database | Neon Postgres | `DATABASE_URL` on the frontend project (Production and Preview) |
+| Post-workout summary | Claude API, called from `POST /api/sessions/{id}/summary` | `ANTHROPIC_API_KEY` (Sensitive) on the frontend project (Production and Preview) |
 | Rollback API (`api/` + `progression.py`, `plan.py`) | Vercel project `workout-progression-api-candidate` (FastAPI, Python 3.12) | Manually: `python scripts/package_vercel_api.py`, then deploy `.vercel-api-candidate/` (see `HOSTING_MIGRATION.md`) |
 
 Production sets `API_MODE=next`, so the TypeScript route handlers in `frontend/src/app/api`
