@@ -475,12 +475,6 @@ export function ExerciseSets({
         </p>
       )}
 
-      {logSet.isError && (
-        <p className="mt-2 text-xs text-red-300">
-          Failed to save. Tap Log again to retry.
-        </p>
-      )}
-
       {exercise.weight_recommendation && (() => {
         const rec = exercise.weight_recommendation;
         const styles =

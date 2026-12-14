@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { SessionHeader } from "@/components/SessionHeader";
 import { MuscleGroupCard } from "@/components/MuscleGroupCard";
 import { FinishButton } from "@/components/FinishButton";
+import { SyncStatus } from "@/components/SyncStatus";
 
 const SLOW_LOAD_MS = 3000;
 
@@ -128,6 +129,8 @@ export default function StraightSetsPage() {
         showForward={(sessionNumber ?? 1) < (currentSession?.session_number ?? 1)}
         onNavigate={handleNavigate}
       />
+
+      <SyncStatus showingSavedCopy={!!workoutData?._offline} />
 
       {navigationError && (
         <p className="mb-4 text-center text-sm text-red-400">{navigationError}</p>

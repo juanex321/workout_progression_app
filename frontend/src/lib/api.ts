@@ -9,18 +9,62 @@ import type {
 
 const BASE = "/api";
 
-async function fetchJSON<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`API error ${res.status}: ${text}`);
+/** A response from the server with a non-2xx status. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    body: string,
+  ) {
+    super(`API error ${status}: ${body}`);
+    this.name = "ApiError";
   }
-  return res.json();
 }
+
+/**
+ * True when retrying later could succeed: no response at all (offline, DNS,
+ * timeout) or a server-side failure. A 4xx means the request itself is wrong.
+ */
+export function isTransientError(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return error.status >= 500 || error.status === 408 || error.status === 429;
+  }
+  return true;
+}
+
+export async function fetchJSON<T>(
+  url: string,
+  init?: RequestInit & { timeoutMs?: number },
+): Promise<T> {
+  const { timeoutMs, ...rest } = init ?? {};
+  const controller = timeoutMs ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, controller ? { ...rest, signal: controller.signal } : rest);
+    if (!res.ok) {
+      throw new ApiError(res.status, await res.text());
+    }
+    return (await res.json()) as T;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export function postJSON<T>(url: string, body: unknown, timeoutMs?: number): Promise<T> {
+  return fetchJSON<T>(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    timeoutMs,
+  });
+}
+
+// Reads give up after this long so a weak signal falls back to the copy saved
+// on the phone instead of spinning. Neon can take a few seconds to wake.
+export const READ_TIMEOUT_MS = 10_000;
 
 export const api = {
   getCurrentWorkout(): Promise<WorkoutDataResponse> {
-    return fetchJSON(`${BASE}/workout-data`);
+    return fetchJSON(`${BASE}/workout-data`, { timeoutMs: READ_TIMEOUT_MS });
   },
 
   getCurrentSession(): Promise<SessionResponse> {
@@ -32,43 +76,31 @@ export const api = {
   },
 
   getWorkoutData(sessionId: number): Promise<WorkoutDataResponse> {
-    return fetchJSON(`${BASE}/workout-data?session_id=${sessionId}`);
+    return fetchJSON(`${BASE}/workout-data?session_id=${sessionId}`, {
+      timeoutMs: READ_TIMEOUT_MS,
+    });
   },
 
   getWorkoutDataByNumber(sessionNumber: number): Promise<WorkoutDataResponse> {
     return fetchJSON(`${BASE}/workout-data?session_number=${sessionNumber}`);
   },
 
+  // Writes normally go through the offline outbox (lib/offline/outbox.ts),
+  // which calls these endpoints itself; these stay for direct use.
   saveSets(req: SaveSetsRequest): Promise<{ status: string }> {
-    return fetchJSON(`${BASE}/sets/save`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
-    });
+    return postJSON(`${BASE}/sets/save`, req);
   },
 
   saveDraft(req: SaveDraftRequest): Promise<{ status: string }> {
-    return fetchJSON(`${BASE}/sets/draft`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
-    });
+    return postJSON(`${BASE}/sets/draft`, req);
   },
 
   submitFeedback(req: FeedbackRequest): Promise<{ status: string }> {
-    return fetchJSON(`${BASE}/feedback/muscle-group`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
-    });
+    return postJSON(`${BASE}/feedback/muscle-group`, req);
   },
 
   saveSoreness(req: SorenessRequest): Promise<{ status: string }> {
-    return fetchJSON(`${BASE}/feedback/soreness`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
-    });
+    return postJSON(`${BASE}/feedback/soreness`, req);
   },
 
   completeSession(sessionId: number): Promise<SessionResponse> {

@@ -86,6 +86,23 @@ Frontend:
 - Rollback from `next` = remove `API_MODE` on the frontend project and redeploy
 - Initial load uses one bootstrap request, `GET /api/workout-data`, which fills the per-session React Query cache
 
+Offline-first logging (migration step 4, `frontend/src/lib/offline/`):
+
+- Every write (logged sets, drafts, soreness, feedback) goes through the outbox (`outbox.ts`):
+  saved to localStorage first, shown on screen at once, sent in order in the background,
+  retried with backoff on network/5xx errors, dropped (and reported) on 4xx
+- Safe to resend because every write endpoint is an upsert; keep it that way
+- Only the newest draft/soreness/feedback per key is kept; logged sets always send in order
+- The in-progress workout is saved on the phone (`snapshot.ts`): last server response plus
+  synced writes; queued writes are applied on read (`applyWrite.ts` mirrors the server)
+- Reads time out after 10 s and fall back to that copy; the UI then retries every 20 s
+- Finishing a session needs the server: it flushes the outbox first and refuses while
+  anything is still queued
+- `public/sw.js` keeps the app shell (pages, `/_next/static`) on the phone; it never touches `/api/*`.
+  Registered in production builds only
+- `SyncStatus` shows queued/syncing/refused changes; hidden when everything is synced
+- If a write endpoint's behaviour changes, update `applyWrite.ts` to match
+
 Next.js API (migration step 3, live in production):
 
 - `frontend/src/server/` ports `api/` (services, workout-data assembly, progression queries)
