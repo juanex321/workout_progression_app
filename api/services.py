@@ -5,7 +5,6 @@ import json
 from datetime import date
 from typing import Optional
 
-from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from db import (
@@ -96,14 +95,6 @@ def complete_session(db, session_id: int) -> DbSession:
     
     # Create next session
     return get_current_session(db, sess.workout_id)
-
-
-def get_or_create_today_session(db, workout_id: int) -> DbSession:
-    """
-    DEPRECATED: Use get_current_session() instead.
-    This function is kept for backward compatibility during migration.
-    """
-    return get_current_session(db, workout_id)
 
 
 def get_or_create_workout_exercise(db, workout, ex_name: str, order_index: int) -> WorkoutExercise:
@@ -435,98 +426,6 @@ def save_feedback(
     db.commit()
 
 
-def is_last_exercise_for_muscle_group(
-    db, workout_exercise: WorkoutExercise, session_exercises: list[str], session_id: int
-) -> bool:
-    """
-    Check if the given workout_exercise is the last exercise for its muscle group
-    in the current session, AND all other exercises for the same muscle group have
-    at least one set logged.
-    """
-    exercise = workout_exercise.exercise
-    if not exercise.muscle_group:
-        return True
-
-    muscle_group = exercise.muscle_group
-    exercise_name = exercise.name
-
-    try:
-        current_index = session_exercises.index(exercise_name)
-    except ValueError:
-        return True
-
-    # Batch load all exercises in the session (one query instead of N).
-    all_exercises = (
-        db.query(Exercise)
-        .filter(func.lower(Exercise.name).in_([n.lower() for n in session_exercises]))
-        .all()
-    )
-    exercise_map = {ex.name.lower(): ex for ex in all_exercises}
-
-    # If any later exercise belongs to the same muscle group, we're not last.
-    for later_ex_name in session_exercises[current_index + 1:]:
-        later_ex = exercise_map.get(later_ex_name.lower())
-        if later_ex and later_ex.muscle_group == muscle_group:
-            return False
-
-    # Collect exercise IDs for the muscle group.
-    same_muscle_ex_ids = [
-        ex.id for ex in exercise_map.values()
-        if ex.muscle_group == muscle_group
-    ]
-    if not same_muscle_ex_ids:
-        return True
-
-    # Batch load the corresponding WorkoutExercise rows (one query).
-    we_for_muscle = (
-        db.query(WorkoutExercise)
-        .filter(
-            WorkoutExercise.workout_id == workout_exercise.workout_id,
-            WorkoutExercise.exercise_id.in_(same_muscle_ex_ids),
-        )
-        .all()
-    )
-    if not we_for_muscle:
-        return True
-
-    we_ids = {we.id for we in we_for_muscle}
-
-    # Batch count logged sets for all relevant exercises (one query).
-    set_counts = dict(
-        db.query(Set.workout_exercise_id, func.count(Set.id))
-        .filter(
-            Set.session_id == session_id,
-            Set.workout_exercise_id.in_(we_ids),
-        )
-        .group_by(Set.workout_exercise_id)
-        .all()
-    )
-
-    for we in we_for_muscle:
-        if set_counts.get(we.id, 0) == 0:
-            return False
-
-    return True
-
-
-def check_muscle_group_feedback_exists(db, session_id: int, muscle_group: str) -> bool:
-    """
-    Check if FULL feedback (soreness + pump + workload) exists for this muscle group in this session.
-    Returns False if only soreness has been saved (partial / soreness-only state).
-    """
-    feedback = (
-        db.query(Feedback)
-        .filter(
-            Feedback.session_id == session_id,
-            Feedback.muscle_group == muscle_group,
-            Feedback.pump != None,
-            Feedback.workload != None,
-        )
-        .first()
-    )
-    return feedback is not None
-
-
 def get_soreness_value(db, session_id: int, muscle_group: str):
     """
     Return the soreness value from any Feedback record for this session/muscle,
@@ -572,29 +471,6 @@ def save_soreness_only(
     db.commit()
 
 
-def get_muscle_group_feedback(db, session_id: int, muscle_group: str):
-    """
-    Load existing feedback for a muscle group in a session.
-
-    Returns:
-        dict with soreness, pump, workload values or None if not found
-    """
-    feedback = (
-        db.query(Feedback)
-        .filter(
-            Feedback.session_id == session_id,
-            Feedback.muscle_group == muscle_group,
-        )
-        .first()
-    )
-
-    if feedback:
-        return {
-            "soreness": feedback.soreness or 3,
-            "pump": feedback.pump or 3,
-            "workload": feedback.workload or 3,
-        }
-    return None
 
 
 def save_muscle_group_feedback(
