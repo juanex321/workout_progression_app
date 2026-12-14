@@ -52,7 +52,7 @@ The app rotates through exercises automatically:
 | Database (Cloud) | PostgreSQL (Neon) |
 | Database (Local) | SQLite |
 | ORM | SQLAlchemy 2.0 |
-| Python | 3.12 (production), 3.11 (Render rollback) |
+| Python | 3.12 (production) |
 
 ## Project Structure
 
@@ -124,9 +124,8 @@ SQLite database (`workout.db`) is created automatically for local dev.
 | Piece | Where it runs | How it deploys |
 |-------|---------------|----------------|
 | Frontend (`frontend/`) | Vercel project `workout-progression-app` | Automatically from GitHub (previews per PR, production from `main`) |
-| API (`api/` + `progression.py`, `plan.py`) | Vercel project `workout-progression-api-candidate` (FastAPI, Python 3.12) | Manually: `python scripts/package_vercel_api.py`, then deploy `.vercel-api-candidate/` (see `PERFORMANCE_ROLLOUT.md`) |
+| API (`api/` + `progression.py`, `plan.py`) | Vercel project `workout-progression-api-candidate` (FastAPI, Python 3.12) | Manually: `python scripts/package_vercel_api.py`, then deploy `.vercel-api-candidate/` (see `HOSTING_MIGRATION.md`) |
 | Database | Neon Postgres | `DATABASE_URL` on the API project |
-| Rollback API | Render (`render.yaml`) | Frontend Preview/Development `BACKEND_URL` still points here |
 
 The frontend reaches the API through the `/api/*` rewrite in `frontend/next.config.js`,
 which forwards to `BACKEND_URL`. Merging to `main` does **not** redeploy the API.

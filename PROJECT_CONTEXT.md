@@ -1,6 +1,6 @@
 # Shared Project Context (Agent-Agnostic)
 
-Last updated: 2026-12-03
+Last updated: 2026-12-14
 Repository: `workout_progression_app`
 
 ## Purpose
@@ -29,6 +29,8 @@ Workout tracking app with adaptive progression. Users log sets, submit muscle-gr
 - `plan.py`: session exercise rotation and defaults
 - `db.py`: shim that loads `api/db.py` as module `db` for scripts, tests and Alembic
 - `init_db.py`: initial schema/seed setup
+- `api/bootstrap.py`: explicit API-side DB init (`python -m api.bootstrap`): tables, indexes, seed data
+- `scripts/package_vercel_api.py`: builds the allowlisted API folder for hand deploys to Vercel
 
 ## Database Model Snapshot
 
@@ -40,7 +42,8 @@ Defined in `api/db.py` (root `db.py` re-exports the same module):
 - `WorkoutExercise`
 - `Session`
 - `Set`
-- `Feedback`
+- `Feedback` (includes nullable `recovery_days`: days until soreness from the previous exposure cleared; 0 = never sore)
+- `SetDraft` (server-side autosave of in-progress sets)
 
 ## Progression System
 
@@ -50,6 +53,9 @@ Defined in `api/db.py` (root `db.py` re-exports the same module):
 - Primary adjustment: sets up/down from feedback trends (bounded +/-1 per session)
 - Secondary adjustment: reps increase by 1 when performance supports it
 - Weights are generally user-driven, not auto-progressed aggressively
+- Soreness is asked before the session. With "Healed a while ago" the user also
+  gives recovery days; otherwise `derive_recovery_days` infers them from days
+  since the muscle was last trained. Fast or slow recovery feeds today's set count.
 
 Main entry points:
 
@@ -67,13 +73,16 @@ TypeScript engine (migration step 2, not yet used by the app):
 
 ## Runtime and Env
 
+Hosting details and the deploy procedure are in `HOSTING_MIGRATION.md`.
+
 Frontend:
 
-- `frontend` runs on Vercel
+- `frontend` runs on Vercel (project `workout-progression-app`), auto-deployed from Git `main`
 - `API_MODE` (build-time env) picks who answers `/api/*`:
-  - `python` (default): `frontend/next.config.js` forwards to `BACKEND_URL` (FastAPI)
+  - `python` (default): `frontend/next.config.js` rewrites to `BACKEND_URL` (FastAPI) at build time
   - `next`: the TypeScript route handlers in `frontend/src/app/api` answer, using `DATABASE_URL`
 - Rollback from `next` = unset `API_MODE` and redeploy
+- Initial load uses one bootstrap request, `GET /api/workout-data`, which fills the per-session React Query cache
 
 Next.js API (migration step 3, off by default):
 
@@ -88,10 +97,15 @@ Next.js API (migration step 3, off by default):
 
 Backend:
 
-- `api` runs as FastAPI on Vercel (project `workout-progression-api-candidate`, Python 3.12)
-- Deployed manually via `scripts/package_vercel_api.py`; merging to `main` does not redeploy it
-- Render (`render.yaml`) is kept as a rollback target; frontend Preview/Development `BACKEND_URL` points there
-- Hosted DB (Neon) is supplied through `DATABASE_URL`
+- `api` runs as FastAPI on Vercel (project `workout-progression-api-candidate`, Python 3.12, alias
+  `workout-progression-api-candidate.vercel.app`), region `iad1`, Fluid compute
+- **Not Git-connected**: API changes must be repackaged with `scripts/package_vercel_api.py`
+  and deployed by hand after merging, or production keeps running the old API
+- Database: Neon Postgres via `DATABASE_URL` (Production only; Preview has none, so add a
+  Neon test-branch secret before preview testing)
+- `SKIP_DB_INIT=true` skips create_all/indexes/seed on startup; `ensure_schema_columns()`
+  still adds new nullable columns. Other schema changes need an Alembic migration
+- Render was the API host until 2026-10-16 and is retired
 
 DB URL resolution (`api/db.py`):
 
@@ -127,6 +141,7 @@ PRs merge to `main` only after CI is green.
 
 - Hosted Postgres and local SQLite paths both exist, so DB changes need coverage for both
 - Models live only in `api/db.py`; never re-add model definitions to root `db.py`
+- Frontend and API deploy separately; a merged API change is not live until it is deployed by hand
 
 ## Quick Orientation Path
 
