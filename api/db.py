@@ -122,7 +122,7 @@ def get_database_url():
     if require_database_url:
         raise RuntimeError(
             "DATABASE_URL is not set in a hosted/production environment. "
-            "Add your Neon PostgreSQL connection string as DATABASE_URL in Railway."
+            "Add your Neon PostgreSQL connection string as DATABASE_URL in the host's environment settings."
         )
 
     # Fall back to SQLite for local development only.
@@ -407,7 +407,7 @@ def seed_default_data():
     """
     Ensure base data exists for first boot in fresh environments.
 
-    This keeps new Railway deployments usable without a manual init step.
+    This keeps new deployments usable without a manual init step.
     """
     from plan import EXERCISE_MUSCLE_GROUPS
 

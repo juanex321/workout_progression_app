@@ -61,6 +61,15 @@ Main entry points:
 
 - `progression.py::recommend_weights_and_reps`
 - `progression.py::adjust_sets_based_on_feedback`
+- `progression.py::gather_progression_context` + `recommend_from_context`: plain-data contract
+
+TypeScript engine (migration step 2, not yet used by the app):
+
+- `frontend/src/lib/engine/` is a pure port of the progression core and `plan.py`
+- `scripts/generate_engine_fixtures.py` records Python inputs/outputs to
+  `frontend/src/lib/engine/fixtures/progression.json`; `npm test` must match them all
+- After changing any progression rule, update both engines and regenerate the
+  fixtures; `test_engine_fixtures.py` fails while they are stale
 
 ## Runtime and Env
 
@@ -69,12 +78,26 @@ Hosting details and the deploy procedure are in `HOSTING_MIGRATION.md`.
 Frontend:
 
 - `frontend` runs on Vercel (project `workout-progression-app`), auto-deployed from Git `main`
-- `frontend/next.config.js` rewrites `/api/*` to `BACKEND_URL` at build time
+- `API_MODE` (build-time env) picks who answers `/api/*`:
+  - `python` (default): `frontend/next.config.js` rewrites to `BACKEND_URL` (FastAPI) at build time
+  - `next`: the TypeScript route handlers in `frontend/src/app/api` answer, using `DATABASE_URL`
+- Rollback from `next` = unset `API_MODE` and redeploy
 - Initial load uses one bootstrap request, `GET /api/workout-data`, which fills the per-session React Query cache
+
+Next.js API (migration step 3, off by default):
+
+- `frontend/src/server/` ports `api/` (services, workout-data assembly, progression queries)
+  on plain parameterized SQL via `pg`; recommendations use `frontend/src/lib/engine`
+- `scripts/generate_api_fixtures.py` drives the FastAPI app through simulated training blocks
+  on a throwaway Postgres (`TEST_DATABASE_URL`, name must contain "test") and records every
+  request/response to `frontend/src/server/fixtures/api.json`
+- `frontend/src/server/api.test.ts` replays them against the route handlers; responses must match
+- After changing API behaviour, change both APIs and regenerate; `test_api_fixtures.py` fails while stale
+- The schema is still owned by `api/db.py` + Alembic; the TypeScript API never creates tables
 
 Backend:
 
-- `api` runs as FastAPI on Vercel (project `workout-progression-api-candidate`, alias
+- `api` runs as FastAPI on Vercel (project `workout-progression-api-candidate`, Python 3.12, alias
   `workout-progression-api-candidate.vercel.app`), region `iad1`, Fluid compute
 - **Not Git-connected**: API changes must be repackaged with `scripts/package_vercel_api.py`
   and deployed by hand after merging, or production keeps running the old API
@@ -101,8 +124,8 @@ Useful commands:
 
 `.github/workflows/ci.yml` runs on every PR and on pushes to `main`:
 
-- Backend: `python -m pytest` on Python 3.11 with `DATABASE_URL` empty
-- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm run build`
+- Backend: `python -m pytest` on Python 3.12 (production runtime) with `DATABASE_URL` empty and a Postgres service as `TEST_DATABASE_URL`
+- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm test` (engine + API parity, with Postgres), `npm run build` in both API modes
 
 PRs merge to `main` only after CI is green.
 

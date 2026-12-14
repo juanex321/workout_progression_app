@@ -1,0 +1,96 @@
+// Small HTTP helpers for route handlers: FastAPI-compatible error bodies
+// ({"detail": ...}) and request validation.
+
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: unknown,
+  ) {
+    super(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+}
+
+function validationError(location: (string | number)[], message: string): HttpError {
+  return new HttpError(422, [{ loc: location, msg: message, type: "value_error" }]);
+}
+
+/** Wrap a handler so HttpErrors become JSON responses and anything else a 500. */
+export async function handle(fn: () => Promise<unknown>): Promise<Response> {
+  try {
+    return Response.json(await fn());
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return Response.json({ detail: error.detail }, { status: error.status });
+    }
+    console.error(error);
+    return Response.json({ detail: "Internal Server Error" }, { status: 500 });
+  }
+}
+
+const INT_PATTERN = /^[+-]?\d+$/;
+
+function parseIntLike(value: unknown): number | null {
+  if (typeof value === "number" && Number.isInteger(value)) return value;
+  if (typeof value === "string" && INT_PATTERN.test(value.trim())) return parseInt(value, 10);
+  return null;
+}
+
+/** A required integer path parameter. */
+export function intParam(name: string, value: string): number {
+  const parsed = parseIntLike(value);
+  if (parsed === null) throw validationError(["path", name], "Input should be a valid integer");
+  return parsed;
+}
+
+/** An optional integer query parameter (null when absent). */
+export function optionalIntQuery(url: URL, name: string): number | null {
+  const raw = url.searchParams.get(name);
+  if (raw === null) return null;
+  const parsed = parseIntLike(raw);
+  if (parsed === null) throw validationError(["query", name], "Input should be a valid integer");
+  return parsed;
+}
+
+export async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const body = await request.json();
+    if (body && typeof body === "object" && !Array.isArray(body)) return body as Record<string, unknown>;
+  } catch {
+    // fall through
+  }
+  throw validationError(["body"], "Input should be a valid JSON object");
+}
+
+export function requireInt(body: Record<string, unknown>, field: string): number {
+  const parsed = parseIntLike(body[field]);
+  if (parsed === null) throw validationError(["body", field], "Input should be a valid integer");
+  return parsed;
+}
+
+export function optionalInt(body: Record<string, unknown>, field: string): number | null {
+  if (body[field] === undefined || body[field] === null) return null;
+  return requireInt(body, field);
+}
+
+export function requireString(body: Record<string, unknown>, field: string): string {
+  const value = body[field];
+  if (typeof value !== "string") throw validationError(["body", field], "Input should be a valid string");
+  return value;
+}
+
+export function requireNumber(value: unknown, location: (string | number)[]): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return Number(value);
+  throw validationError(location, "Input should be a valid number");
+}
+
+export function requireArray(body: Record<string, unknown>, field: string): unknown[] {
+  const value = body[field];
+  if (!Array.isArray(value)) throw validationError(["body", field], "Input should be a valid list");
+  return value;
+}
+
+export function requireObject(value: unknown, location: (string | number)[]): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
+  throw validationError(location, "Input should be a valid dictionary");
+}
