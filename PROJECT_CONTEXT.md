@@ -79,12 +79,14 @@ Frontend:
 
 - `frontend` runs on Vercel (project `workout-progression-app`), auto-deployed from Git `main`
 - `API_MODE` (build-time env) picks who answers `/api/*`:
-  - `python` (default): `frontend/next.config.js` rewrites to `BACKEND_URL` (FastAPI) at build time
+  - `python` (code default): `frontend/next.config.js` rewrites to `BACKEND_URL` (FastAPI) at build time
   - `next`: the TypeScript route handlers in `frontend/src/app/api` answer, using `DATABASE_URL`
-- Rollback from `next` = unset `API_MODE` and redeploy
+- Production runs `API_MODE=next` (set on the Vercel project, with `DATABASE_URL` as a sensitive
+  var on Production and Preview); the FastAPI project stays deployed as the rollback
+- Rollback from `next` = remove `API_MODE` on the frontend project and redeploy
 - Initial load uses one bootstrap request, `GET /api/workout-data`, which fills the per-session React Query cache
 
-Next.js API (migration step 3, off by default):
+Next.js API (migration step 3, live in production):
 
 - `frontend/src/server/` ports `api/` (services, workout-data assembly, progression queries)
   on plain parameterized SQL via `pg`; recommendations use `frontend/src/lib/engine`

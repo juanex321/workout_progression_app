@@ -123,16 +123,14 @@ SQLite database (`workout.db`) is created automatically for local dev.
 
 | Piece | Where it runs | How it deploys |
 |-------|---------------|----------------|
-| Frontend (`frontend/`) | Vercel project `workout-progression-app` | Automatically from GitHub (previews per PR, production from `main`) |
-| API (`api/` + `progression.py`, `plan.py`) | Vercel project `workout-progression-api-candidate` (FastAPI, Python 3.12) | Manually: `python scripts/package_vercel_api.py`, then deploy `.vercel-api-candidate/` (see `HOSTING_MIGRATION.md`) |
-| Database | Neon Postgres | `DATABASE_URL` on the API project |
+| Frontend + API (`frontend/`, API in `frontend/src/app/api`) | Vercel project `workout-progression-app` | Automatically from GitHub (previews per PR, production from `main`) |
+| Database | Neon Postgres | `DATABASE_URL` on the frontend project (Production and Preview) |
+| Rollback API (`api/` + `progression.py`, `plan.py`) | Vercel project `workout-progression-api-candidate` (FastAPI, Python 3.12) | Manually: `python scripts/package_vercel_api.py`, then deploy `.vercel-api-candidate/` (see `HOSTING_MIGRATION.md`) |
 
-The frontend reaches the API through the `/api/*` rewrite in `frontend/next.config.js`,
-which forwards to `BACKEND_URL`. Merging to `main` does **not** redeploy the API.
-
-A TypeScript port of the API also ships inside the frontend (`frontend/src/app/api`). It is
-off by default; setting `API_MODE=next` (plus `DATABASE_URL`) on the frontend project makes it
-answer `/api/*` instead of the FastAPI backend. Unset it and redeploy to roll back.
+Production sets `API_MODE=next`, so the TypeScript route handlers in `frontend/src/app/api`
+answer `/api/*` directly from Neon, and merging to `main` deploys app and API together.
+To roll back to the FastAPI app, remove `API_MODE` (or set it to `python`) on the frontend
+project and redeploy: `/api/*` is then rewritten to `BACKEND_URL` again.
 
 ## Configuration
 
