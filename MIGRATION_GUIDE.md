@@ -12,7 +12,7 @@ If you have existing workout data:
 
 1. Create a backup:
    ```bash
-   python backup_db.py
+   python scripts/backup_db.py
    ```
 
 2. Run the Alembic migration to add new columns if needed:
@@ -44,7 +44,7 @@ cd frontend && npm run dev
 ### List Available Backups
 
 ```bash
-python backup_db.py list
+python scripts/backup_db.py list
 ```
 
 ### Inspect Current Database
@@ -62,7 +62,7 @@ python recover_data.py find
 ### Restore from Backup
 
 ```bash
-python backup_db.py restore workout_backup_20260114_120000_pre_migration.db
+python scripts/backup_db.py restore workout_backup_20260114_120000_pre_migration.db
 ```
 
 ## How It Works

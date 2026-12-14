@@ -97,10 +97,10 @@ Program (1) ─── (*) Workout (1) ─── (*) WorkoutExercise ─── Ex
 ### Local Development
 
 ```bash
-# Clone and install Python deps
+# Clone and install Python deps (API runtime + dev tooling such as pytest/alembic)
 git clone <repo-url>
 cd workout_progression_app
-pip install -r api/requirements.txt
+pip install -r requirements.txt
 
 # Install frontend deps
 cd frontend && npm install && cd ..

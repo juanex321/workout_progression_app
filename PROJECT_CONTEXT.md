@@ -1,6 +1,6 @@
 # Shared Project Context (Agent-Agnostic)
 
-Last updated: 2026-11-17
+Last updated: 2026-12-14
 Repository: `workout_progression_app`
 
 ## Purpose
@@ -23,18 +23,18 @@ Workout tracking app with adaptive progression. Users log sets, submit muscle-gr
 - `frontend/src/hooks/`: React Query hooks for frontend data flow
 - `api/index.py`: FastAPI entry point
 - `api/routes/`: sessions, exercises, feedback, and progression endpoints
-- `api/db.py`: API runtime DB config and models
+- `api/db.py`: the single source of DB config and models
 - `api/services.py`: API-layer CRUD/service logic
 - `progression.py`: set/rep recommendation logic
 - `plan.py`: session exercise rotation and defaults
-- `db.py`: root DB models/session helper used by scripts and tests
-- `init_db.py`: initial schema/seed setup (root/scripts)
+- `db.py`: shim that loads `api/db.py` as module `db` for scripts, tests and Alembic
+- `init_db.py`: initial schema/seed setup
 - `api/bootstrap.py`: explicit API-side DB init (`python -m api.bootstrap`): tables, indexes, seed data
 - `scripts/package_vercel_api.py`: builds the allowlisted API folder for hand deploys to Vercel
 
 ## Database Model Snapshot
 
-Defined in `db.py` / `api/db.py`:
+Defined in `api/db.py` (root `db.py` re-exports the same module):
 
 - `Program`
 - `Workout`
@@ -84,18 +84,27 @@ Backend:
   still adds new nullable columns. Other schema changes need an Alembic migration
 - Render was the API host until 2026-10-16 and is retired
 
-Root `db.py` URL resolution:
+DB URL resolution (`api/db.py`):
 
 1. `DATABASE_URL`
-2. local SQLite fallback at `workout.db`
+2. local SQLite fallback at `workout.db` (refused on hosted runtimes)
 
 Useful commands:
 
-- `pip install -r api/requirements.txt`
+- `pip install -r requirements.txt` (API deps + pytest/alembic; hosts install `api/requirements.txt`)
 - `python init_db.py`
 - `uvicorn api.index:app --reload --port 8000`
 - `cd frontend && npm run dev`
-- `pytest test_set_progression.py`
+- `python -m pytest` (whole suite; safe in one process)
+
+## CI
+
+`.github/workflows/ci.yml` runs on every PR and on pushes to `main`:
+
+- Backend: `python -m pytest` on Python 3.11 with `DATABASE_URL` empty
+- Frontend: `npm run lint`, `npx tsc --noEmit`, `npm run build`
+
+PRs merge to `main` only after CI is green.
 
 ## Working Conventions
 
@@ -108,9 +117,8 @@ Useful commands:
 ## Risks / Attention Points
 
 - Hosted Postgres and local SQLite paths both exist, so DB changes need coverage for both
-- Import resolution matters: API runtime should use `api/db.py`, not root `db.py`
+- Models live only in `api/db.py`; never re-add model definitions to root `db.py`
 - Frontend and API deploy separately; a merged API change is not live until it is deployed by hand
-- Run root-model and API-model test modules in separate pytest processes (both use bare `db`/`services` imports)
 
 ## Quick Orientation Path
 

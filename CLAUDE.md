@@ -11,6 +11,7 @@ Important import detail:
 - `api/index.py` inserts `api/` ahead of the repo root on `sys.path`
 - Bare imports like `from db import ...` resolve to `api/db.py` inside the API runtime
 - Shared modules such as `progression.py` still import `db` by bare name, so they pick up `api/db.py` when running under the API
+- Root `db.py` is only a shim that loads `api/db.py` as module `db`, so scripts, tests, Alembic and the API all share one model stack
 
 ## Development Commands
 
@@ -18,10 +19,9 @@ Set `BACKEND_URL` when the API is not on `http://localhost:8000`.
 
 ### Root scripts and tests
 ```bash
+pip install -r requirements.txt
 python init_db.py
-pytest test_set_progression.py
-python test_set_progression.py
-python test_exercise_history_summary.py
+python -m pytest
 ```
 
 ## Key Conventions
@@ -30,8 +30,8 @@ python test_exercise_history_summary.py
 - Keep API orchestration in `api/`
 - Keep progression logic in `progression.py`
 - Use `with get_session() as db:` for root DB operations
-- Database URL resolution in root `db.py`: `DATABASE_URL` env var, then local SQLite fallback
-- The API should use `api/db.py`, not root `db.py`
+- Database URL resolution in `api/db.py`: `DATABASE_URL` env var, then local SQLite fallback
+- Define models only in `api/db.py`; root `db.py` must stay a shim
 
 ## Progression System
 
