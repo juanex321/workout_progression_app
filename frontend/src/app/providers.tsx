@@ -1,6 +1,7 @@
 "use client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { startOfflineSync } from "@/lib/offline";
 
 // Silently pings /api/health every 4 minutes to keep Neon compute from auto-suspending.
 // This prevents mid-session connection drops when the user rests between sets.
@@ -13,6 +14,18 @@ function KeepAlive() {
     staleTime: Infinity,
     retry: 0,
   });
+  return null;
+}
+
+// Keeps the app shell on the phone so it opens with no signal (public/sw.js).
+// Production only: in development it would serve stale builds.
+function ServiceWorker() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Not fatal: the app still works online, and logged data is safe either way.
+    });
+  }, []);
   return null;
 }
 
@@ -34,8 +47,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
       })
   );
 
+  useEffect(() => startOfflineSync(queryClient), [queryClient]);
+
   return (
     <QueryClientProvider client={queryClient}>
+      <ServiceWorker />
       <KeepAlive />
       {children}
     </QueryClientProvider>

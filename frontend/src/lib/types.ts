@@ -80,6 +80,8 @@ export interface WorkoutDataResponse {
   completed: number;
   rotation_index: number;
   muscle_groups: Record<string, MuscleGroupData>;
+  /** Client only: served from the copy on the phone because the server was unreachable. */
+  _offline?: boolean;
 }
 
 export interface SaveSetsRequest {

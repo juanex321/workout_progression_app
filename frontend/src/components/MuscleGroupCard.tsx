@@ -167,9 +167,6 @@ export function MuscleGroupCard({
                   disabled={sessionCompleted}
                   highlight={sorenessNudge && sorenessLocked}
                 />
-                {saveSoreness.isError && (
-                  <p className="mt-1 text-xs text-red-300">Soreness save failed — tap again to retry</p>
-                )}
               </div>
             )}
 

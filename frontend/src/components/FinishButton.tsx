@@ -1,6 +1,6 @@
 "use client";
 import type { MuscleGroupData, SessionResponse } from "@/lib/types";
-import { useFinishWorkout } from "@/hooks/useFinishWorkout";
+import { PendingWritesError, useFinishWorkout } from "@/hooks/useFinishWorkout";
 import { muscleGroupAnchorId } from "./MuscleGroupCard";
 
 interface FinishButtonProps {
@@ -52,7 +52,9 @@ export function FinishButton({
     <div className="mt-6">
       {finishWorkout.isError && (
         <p className="mb-2 text-center text-sm text-red-300">
-          Couldn&apos;t finish the session. Check your connection and try again.
+          {finishWorkout.error instanceof PendingWritesError
+            ? `Your sets are saved on this phone, but ${finishWorkout.error.message}. Finish once you have a connection.`
+            : "Couldn't finish the session. Check your connection and try again."}
         </p>
       )}
       <button
