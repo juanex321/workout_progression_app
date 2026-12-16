@@ -1,7 +1,9 @@
 # progression.py
 
-from datetime import date
+import os
+from datetime import date, datetime, timezone
 from typing import List, Tuple
+from zoneinfo import ZoneInfo
 from sqlalchemy import func
 from sqlalchemy.orm import Session as OrmSession
 
@@ -268,6 +270,22 @@ def get_recent_muscle_group_feedback(
     return cache[key]
 
 
+def app_timezone() -> ZoneInfo:
+    """The lifter's time zone: training days follow their calendar, not UTC's."""
+    return ZoneInfo(os.environ.get("APP_TIMEZONE") or "America/New_York")
+
+
+def local_today() -> date:
+    return datetime.now(app_timezone()).date()
+
+
+def to_local_date(moment: datetime) -> date:
+    """Calendar date of a stored timestamp (the database's now(), which is UTC)."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(app_timezone()).date()
+
+
 def get_days_since_last_trained(
     db: OrmSession, muscle_group: str | None, today: date | None = None
 ) -> int | None:
@@ -289,7 +307,7 @@ def get_days_since_last_trained(
     last_logged = cache[muscle_group]
     if last_logged is None:
         return None
-    return max(0, ((today or date.today()) - last_logged.date()).days)
+    return max(0, ((today or local_today()) - to_local_date(last_logged)).days)
 
 
 def derive_recovery_days(

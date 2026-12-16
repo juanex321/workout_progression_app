@@ -47,5 +47,6 @@ deload. Key points:
   It is converted to `recovery_days` (days until the last exposure stopped being sore,
   using the gap since that muscle was last trained); "Healed a while ago" asks for the
   days. Still sore or 3+ days → -1; 1 day or less on two exposures in a row → +1
+- Days are calendar days in `APP_TIMEZONE` (default `America/New_York`), not UTC
 - Rep target formula: `target_reps = last_reps + 1`, clamped to `[MIN_TARGET_REPS, MAX_TARGET_REPS]`
 - Weight is carried forward unchanged; the user decides when to add weight

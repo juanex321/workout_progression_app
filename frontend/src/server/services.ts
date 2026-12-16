@@ -1,6 +1,6 @@
 // Session, set, draft and feedback operations: the TypeScript port of api/services.py.
 
-import { todayUtc, type Db } from "./db";
+import { localToday, type Db } from "./db";
 import { HttpError } from "./http";
 import { ProgressionQueries } from "./progressionData";
 import { SORENESS_HEALED_EARLY, deriveRecoveryDays, roundHalfEven } from "@/lib/engine";
@@ -76,7 +76,7 @@ export async function getCurrentSession(db: Db, workoutId: number): Promise<Sess
     `INSERT INTO sessions (workout_id, session_number, rotation_index, completed, date)
      VALUES ($1, $2, $3, 0, $4)
      RETURNING ${SESSION_COLUMNS}`,
-    [workoutId, sessionNumber, rotationIndex, todayUtc()],
+    [workoutId, sessionNumber, rotationIndex, localToday()],
   );
   return created.rows[0];
 }

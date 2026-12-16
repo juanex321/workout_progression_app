@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-from datetime import date
 from typing import Optional
 
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -15,7 +14,12 @@ from db import (
     SetDraft,
     Feedback,
 )
-from progression import SORENESS_HEALED_EARLY, derive_recovery_days, get_days_since_last_trained
+from progression import (
+    SORENESS_HEALED_EARLY,
+    derive_recovery_days,
+    get_days_since_last_trained,
+    local_today,
+)
 from plan import DEFAULT_TARGET_SETS, DEFAULT_TARGET_REPS, EXERCISE_DEFAULT_SETS, EXERCISE_DEFAULT_REPS, EXERCISE_MUSCLE_GROUPS
 
 
@@ -60,7 +64,7 @@ def get_current_session(db, workout_id: int) -> DbSession:
         session_number=next_session_number,
         rotation_index=next_rotation_index,
         completed=0,
-        date=date.today()
+        date=local_today()
     )
     db.add(sess)
     db.commit()
