@@ -151,7 +151,7 @@ export default function StraightSetsPage() {
         <div className="space-y-4">
           {Object.entries(workoutData.muscle_groups).map(([mg, data]) => (
             <MuscleGroupCard
-              key={mg}
+              key={`${workoutData.session_id}-${mg}`}
               muscleGroup={mg}
               data={data}
               sessionId={workoutData.session_id}
