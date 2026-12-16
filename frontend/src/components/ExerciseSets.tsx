@@ -67,6 +67,7 @@ interface ExerciseSetsProps {
   sorenessLocked?: boolean;
   onLockedLogAttempt?: () => void;
   onAllLogged?: (allLogged: boolean) => void;
+  onSetLogged?: () => void;
 }
 
 export function ExerciseSets({
@@ -75,6 +76,7 @@ export function ExerciseSets({
   disabled,
   sorenessLocked,
   onLockedLogAttempt,
+  onSetLogged,
   onAllLogged,
 }: ExerciseSetsProps) {
   const formatWeight = (value: number): string =>
@@ -286,6 +288,7 @@ export function ExerciseSets({
         )
       );
       setSavingSet(setNumber);
+      onSetLogged?.();
 
       // Capture the logged set's values before the mutation so we can propagate them
       const loggedSet = sets.find((s) => s.set_number === setNumber);
@@ -356,7 +359,7 @@ export function ExerciseSets({
         }
       );
     },
-    [sets, sessionId, exercise.we_id, logSet]
+    [sets, sessionId, exercise.we_id, logSet, onSetLogged]
   );
 
   // Today's soreness answer can change the recommended set count after the
