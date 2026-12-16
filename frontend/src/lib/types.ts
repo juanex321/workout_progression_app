@@ -93,6 +93,8 @@ export interface SaveSetsRequest {
     reps: number;
     done: boolean;
   }[];
+  /** Sets above this number are deleted (the user lowered the set count). */
+  set_count?: number;
 }
 
 export interface FeedbackRequest {

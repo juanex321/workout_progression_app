@@ -8,6 +8,8 @@ class SaveSetsRequest(BaseModel):
     session_id: int
     workout_exercise_id: int
     rows: list[dict]
+    # Sets above this number are deleted (the user lowered the set count).
+    set_count: Optional[int] = None
 
 
 class FeedbackRequest(BaseModel):

@@ -166,6 +166,12 @@ def run_scenario(seed: int, client, db_module) -> list[dict]:
                     "session_id": session_id, "workout_exercise_id": exercise["we_id"],
                     "rows": [{"set_number": 1, "weight": weight + 2.5, "reps": max(1, first - 1), "logged": True}],
                 })
+            if performed > 1 and rng.random() < 0.15:
+                # Lower the set count below sets already logged.
+                rec.request("POST", "/api/sets/save", {
+                    "session_id": session_id, "workout_exercise_id": exercise["we_id"],
+                    "rows": [], "set_count": performed - 1,
+                })
             if rng.random() < 0.5:
                 rec.request("POST", "/api/sets/draft", {
                     "session_id": session_id, "workout_exercise_id": exercise["we_id"], "rows": [],

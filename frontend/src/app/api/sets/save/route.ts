@@ -1,5 +1,5 @@
 import { withTransaction } from "@/server/db";
-import { handle, jsonBody, requireArray, requireInt, requireObject } from "@/server/http";
+import { handle, jsonBody, optionalInt, requireArray, requireInt, requireObject } from "@/server/http";
 import { saveSets } from "@/server/services";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,8 @@ export function POST(request: Request) {
     const sessionId = requireInt(body, "session_id");
     const workoutExerciseId = requireInt(body, "workout_exercise_id");
     const rows = requireArray(body, "rows").map((row, i) => requireObject(row, ["body", "rows", i]));
-    await withTransaction((db) => saveSets(db, sessionId, workoutExerciseId, rows));
+    const setCount = optionalInt(body, "set_count");
+    await withTransaction((db) => saveSets(db, sessionId, workoutExerciseId, rows, setCount));
     return { status: "ok" };
   });
 }

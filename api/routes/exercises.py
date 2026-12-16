@@ -311,7 +311,7 @@ def get_workout_data(
 @router.post("/sets/save")
 def save_exercise_sets(req: SaveSetsRequest, db: OrmSession = Depends(get_db)):
     """Save sets for one exercise in a session."""
-    save_sets(db, req.session_id, req.workout_exercise_id, req.rows)
+    save_sets(db, req.session_id, req.workout_exercise_id, req.rows, req.set_count)
     return {"status": "ok"}
 
 

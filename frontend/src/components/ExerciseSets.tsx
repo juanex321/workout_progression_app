@@ -389,6 +389,16 @@ export function ExerciseSets({
         : Math.min(requestedCount, exercise.max_sets)
     );
     setPlannedCount(adjustedCount);
+    // A set the server already has (logged, maybe edited since) would come
+    // back on reload and count toward the next session: delete it there too.
+    if (exercise.existing_sets.some((set) => set.set_number > adjustedCount)) {
+      logSet.mutate({
+        session_id: sessionId,
+        workout_exercise_id: exercise.we_id,
+        rows: [],
+        set_count: adjustedCount,
+      });
+    }
     setSets((prev) => {
       if (adjustedCount > prev.length) {
         const lastSet = prev[prev.length - 1];
@@ -406,7 +416,7 @@ export function ExerciseSets({
 
       return prev.slice(0, adjustedCount);
     });
-  }, [sets, exercise.max_sets]);
+  }, [sets, exercise.max_sets, exercise.existing_sets, exercise.we_id, sessionId, logSet]);
 
   const loggedSetCount = sets.filter((setRow) => setRow.logged).length;
   const allLogged = sets.length > 0 && sets.every((setRow) => setRow.logged);
