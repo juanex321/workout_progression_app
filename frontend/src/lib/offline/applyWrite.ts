@@ -62,9 +62,11 @@ export function applyWrite(data: WorkoutDataResponse, write: Write): WorkoutData
 
   switch (write.kind) {
     case "sets": {
-      // Mirrors saveSets: upsert by set number, skipping rows not marked done.
+      // Mirrors saveSets: upsert by set number, skipping rows not marked done,
+      // then drop sets above set_count.
       const rows = write.body.rows.filter((row) => row.done !== false);
-      if (!rows.length) return data;
+      const setCount = write.body.set_count;
+      if (!rows.length && setCount == null) return data;
       return mapExercises(data, write.body.workout_exercise_id, (exercise) => {
         const bySet = new Map<number, SetData>(
           exercise.existing_sets.map((set) => [set.set_number, set]),
@@ -79,7 +81,9 @@ export function applyWrite(data: WorkoutDataResponse, write: Write): WorkoutData
         }
         return {
           ...exercise,
-          existing_sets: [...bySet.values()].sort((a, b) => a.set_number - b.set_number),
+          existing_sets: [...bySet.values()]
+            .filter((set) => setCount == null || set.set_number <= setCount)
+            .sort((a, b) => a.set_number - b.set_number),
         };
       });
     }

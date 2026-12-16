@@ -289,10 +289,11 @@ def get_exercise_last_session_metadata(
     return build_last_session_metadata(last_sets)
 
 
-def save_sets(db, session_id: int, workout_exercise_id: int, rows) -> None:
+def save_sets(db, session_id: int, workout_exercise_id: int, rows, set_count: int | None = None) -> None:
     """
     rows: iterable of dict-like rows with set_number, weight, reps, done(optional)
-    Upserts each row by set_number — safe to retry, never wipes previously saved sets.
+    Upserts each row by set_number, then deletes sets above set_count when given
+    (the user lowered the set count). Safe to retry.
     """
     for row in rows:
         # Skip incomplete sets
@@ -319,6 +320,13 @@ def save_sets(db, session_id: int, workout_exercise_id: int, rows) -> None:
                 weight=float(row["weight"]),
                 reps=int(row["reps"]),
             ))
+
+    if set_count is not None:
+        db.query(Set).filter(
+            Set.session_id == session_id,
+            Set.workout_exercise_id == workout_exercise_id,
+            Set.set_number > set_count,
+        ).delete(synchronize_session=False)
 
     db.commit()
 

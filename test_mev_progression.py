@@ -244,6 +244,20 @@ class MevProgressionTests(unittest.TestCase):
         self.assertEqual(get_days_since_last_trained(self.db, "Quads", date(2026, 10, 29)), 8)
         self.assertIsNone(get_days_since_last_trained(self.db, "Glutes", date(2026, 10, 29)))
 
+    def test_save_sets_set_count_deletes_sets_above_it(self):
+        from api.services import save_sets
+
+        leg_extension = self.add_we("Leg Extension", "Quads")
+        current = self.add_session(1, completed=0)
+        rows = [{"set_number": n, "weight": 100.0, "reps": 10, "done": True} for n in (1, 2, 3, 4)]
+        save_sets(self.db, current.id, leg_extension.id, rows)
+
+        save_sets(self.db, current.id, leg_extension.id, [], set_count=2)
+        save_sets(self.db, current.id, leg_extension.id, [], set_count=2)  # retry is harmless
+
+        kept = sorted(s.set_number for s in self.db.query(Set).filter(Set.session_id == current.id))
+        self.assertEqual(kept, [1, 2])
+
     def test_days_since_last_trained_counts_local_days_not_utc(self):
         leg_extension = self.add_we("Leg Extension", "Quads")
         previous = self.add_session(1)

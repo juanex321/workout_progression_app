@@ -92,6 +92,20 @@ describe("applyWrite", () => {
     expect(data.muscle_groups.Chest.exercises[1].existing_sets).toEqual([]);
   });
 
+  it("removes sets above set_count, like the server", () => {
+    const logged = applyWrite(workout(), logSets(21, [[1, 50, 10], [2, 50, 9], [3, 50, 8]]));
+    const trimmed = applyWrite(logged, {
+      kind: "sets",
+      body: { session_id: 7, workout_exercise_id: 21, rows: [], set_count: 2 },
+    });
+    const sets = (data: WorkoutDataResponse) =>
+      Object.values(data.muscle_groups)
+        .flatMap((group) => group.exercises)
+        .find((exercise) => exercise.we_id === 21)!
+        .existing_sets.map((set) => set.set_number);
+    expect(sets(trimmed)).toEqual([1, 2]);
+  });
+
   it("skips rows not marked done, like the server", () => {
     const write: Write = {
       kind: "sets",

@@ -195,12 +195,17 @@ export async function getExerciseLastSessionMetadata(
 
 export type SaveSetRow = Record<string, unknown>;
 
-/** Upsert logged sets by set number; skips rows explicitly marked not done/logged. */
+/**
+ * Upsert logged sets by set number (skipping rows explicitly marked not
+ * done/logged), then delete sets above setCount when given (the user lowered
+ * the set count). Safe to retry.
+ */
 export async function saveSets(
   db: Db,
   sessionId: number,
   workoutExerciseId: number,
   rows: SaveSetRow[],
+  setCount: number | null = null,
 ): Promise<void> {
   for (const row of rows) {
     if (("done" in row && !row.done) || ("logged" in row && !row.logged)) continue;
@@ -226,6 +231,12 @@ export async function saveSets(
         [sessionId, workoutExerciseId, setNumber, weight, reps],
       );
     }
+  }
+  if (setCount !== null) {
+    await db.query(
+      "DELETE FROM sets WHERE session_id = $1 AND workout_exercise_id = $2 AND set_number > $3",
+      [sessionId, workoutExerciseId, setCount],
+    );
   }
 }
 
