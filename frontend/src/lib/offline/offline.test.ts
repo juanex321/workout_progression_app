@@ -14,6 +14,9 @@ class MemoryStore implements KeyValueStore {
   setItem(key: string, value: string) {
     this.data.set(key, value);
   }
+  removeItem(key: string) {
+    this.data.delete(key);
+  }
 }
 
 function workout(overrides: Partial<WorkoutDataResponse> = {}): WorkoutDataResponse {
@@ -277,6 +280,18 @@ describe("loadWorkout", () => {
     // Finished sessions are never saved, so the copy stays the in-progress one.
     await loadWorkout(async () => workout({ session_id: 6, completed: 1 }), 6, snapshot, () => []);
     expect(snapshot.read()?.session_id).toBe(7);
+  });
+
+  it("does not reopen a finished session as the current one with no signal", async () => {
+    const snapshot = new WorkoutSnapshot(new MemoryStore());
+    await loadWorkout(async () => workout(), null, snapshot, () => []);
+
+    snapshot.clear(8); // another session: keep the copy
+    expect(snapshot.read()?.session_id).toBe(7);
+
+    snapshot.clear(7);
+    expect(snapshot.read()).toBeNull();
+    await expect(loadWorkout(offline, null, snapshot, () => [])).rejects.toThrow();
   });
 
   it("applyWrites folds writes in order", () => {

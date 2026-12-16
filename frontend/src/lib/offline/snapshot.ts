@@ -33,6 +33,16 @@ export class WorkoutSnapshot {
     }
   }
 
+  /** The session was finished: its saved copy must not reopen as the current one. */
+  clear(sessionId: number): void {
+    if (this.read()?.session_id !== sessionId) return;
+    try {
+      this.storage?.removeItem(SNAPSHOT_KEY);
+    } catch {
+      // Storage unavailable.
+    }
+  }
+
   /** A write reached the server: fold it into the saved copy. */
   applySynced(writes: Write[]): void {
     const current = this.read();

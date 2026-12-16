@@ -14,6 +14,20 @@ function validationError(location: (string | number)[], message: string): HttpEr
   return new HttpError(422, [{ loc: location, msg: message, type: "value_error" }]);
 }
 
+/**
+ * Postgres errors that retrying can never fix (bad data, a missing session or
+ * exercise) get a 4xx so the offline outbox drops them instead of retrying
+ * forever. Unique violations (23505) stay 500: they come from insert races
+ * and succeed on retry.
+ */
+function permanentDbErrorStatus(error: unknown): number | null {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code !== "string") return null;
+  if (code.startsWith("22")) return 422;
+  if (code.startsWith("23") && code !== "23505") return 409;
+  return null;
+}
+
 /** Wrap a handler so HttpErrors become JSON responses and anything else a 500. */
 export async function handle(fn: () => Promise<unknown>): Promise<Response> {
   try {
@@ -21,6 +35,11 @@ export async function handle(fn: () => Promise<unknown>): Promise<Response> {
   } catch (error) {
     if (error instanceof HttpError) {
       return Response.json({ detail: error.detail }, { status: error.status });
+    }
+    const status = permanentDbErrorStatus(error);
+    if (status !== null) {
+      console.error(error);
+      return Response.json({ detail: (error as Error).message }, { status });
     }
     console.error(error);
     return Response.json({ detail: "Internal Server Error" }, { status: 500 });

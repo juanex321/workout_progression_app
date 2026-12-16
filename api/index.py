@@ -47,6 +47,26 @@ app.include_router(exercises.router, prefix="/api", tags=["exercises"])
 app.include_router(feedback.router, prefix="/api/feedback", tags=["feedback"])
 
 
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError, IntegrityError
+
+
+# Errors a retry can never fix get a 4xx so the offline outbox drops them
+# instead of retrying forever. Unique violations stay 500: they come from
+# insert races and succeed on retry. Mirrors frontend/src/server/http.ts.
+@app.exception_handler(DataError)
+async def _data_error(_request, exc):
+    return JSONResponse({"detail": str(exc.orig)}, status_code=422)
+
+
+@app.exception_handler(IntegrityError)
+async def _integrity_error(_request, exc):
+    message = str(exc.orig)
+    if "unique" in message.lower() or "duplicate key" in message.lower():
+        return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
+    return JSONResponse({"detail": message}, status_code=409)
+
+
 @app.on_event("startup")
 def startup():
     # Create tables and seed baseline data for fresh deployments.

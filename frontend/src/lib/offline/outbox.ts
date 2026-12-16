@@ -31,6 +31,7 @@ export interface OutboxState {
 export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 
 const ENDPOINTS: Record<WriteKind, string> = {
