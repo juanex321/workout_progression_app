@@ -7,6 +7,7 @@ import { FeedbackSummary } from "./FeedbackSummary";
 import { SorenessSelector } from "./SorenessSelector";
 import { useSoreness } from "@/hooks/useSoreness";
 import { getDraft, saveDraftSoreness } from "@/lib/draft";
+import { startRest, stopRest } from "@/lib/restTimer";
 
 type FeedbackValues = { soreness: number; pump: number; workload: number };
 
@@ -93,6 +94,11 @@ export function MuscleGroupCard({
 
   const allSetsLogged =
     data.exercises.length > 0 && Object.values(loggedMap).every(Boolean);
+  useEffect(() => {
+    if (allSetsLogged) stopRest(muscleGroup);
+  }, [allSetsLogged, muscleGroup]);
+  const handleSetLogged = useCallback(() => startRest(muscleGroup), [muscleGroup]);
+
   const showFeedback = allSetsLogged || feedbackComplete || sessionCompleted;
   const sorenessLocked = effectiveSoreness === null && !sessionCompleted && !feedbackComplete;
   const canCollapse = feedbackComplete || sessionCompleted;
@@ -179,6 +185,7 @@ export function MuscleGroupCard({
                 sorenessLocked={sorenessLocked}
                 onLockedLogAttempt={handleLockedLogAttempt}
                 onAllLogged={(allLogged) => handleAllLogged(exercise.we_id, allLogged)}
+                onSetLogged={handleSetLogged}
               />
             ))}
           </div>
