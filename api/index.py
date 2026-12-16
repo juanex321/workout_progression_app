@@ -67,6 +67,23 @@ async def _integrity_error(_request, exc):
     return JSONResponse({"detail": message}, status_code=409)
 
 
+# With APP_KEY set, /api/* answers only requests carrying it in x-app-key
+# (the app sends NEXT_PUBLIC_APP_KEY). Mirrors frontend/src/proxy.ts.
+@app.middleware("http")
+async def _require_app_key(request, call_next):
+    key = os.environ.get("APP_KEY")
+    path = request.url.path
+    if (
+        key
+        and path.startswith("/api/")
+        and path != "/api/health"
+        and request.method != "OPTIONS"
+        and request.headers.get("x-app-key") != key
+    ):
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    return await call_next(request)
+
+
 @app.on_event("startup")
 def startup():
     # Create tables and seed baseline data for fresh deployments.

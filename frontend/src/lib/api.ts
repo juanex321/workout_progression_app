@@ -9,6 +9,10 @@ import type {
 
 const BASE = "/api";
 
+/** Shared key the API requires when NEXT_PUBLIC_APP_KEY is set (see src/proxy.ts). */
+export const APP_KEY_HEADER = "x-app-key";
+const APP_KEY = process.env.NEXT_PUBLIC_APP_KEY;
+
 /** A response from the server with a non-2xx status. */
 export class ApiError extends Error {
   constructor(
@@ -22,11 +26,13 @@ export class ApiError extends Error {
 
 /**
  * True when retrying later could succeed: no response at all (offline, DNS,
- * timeout) or a server-side failure. A 4xx means the request itself is wrong.
+ * timeout) or a server-side failure. A 4xx means the request itself is wrong,
+ * except 401: a missing or old app key is fixed by loading the current app,
+ * so queued writes must wait for it, not be dropped.
  */
 export function isTransientError(error: unknown): boolean {
   if (error instanceof ApiError) {
-    return error.status >= 500 || error.status === 408 || error.status === 429;
+    return error.status >= 500 || [401, 408, 429].includes(error.status);
   }
   return true;
 }
@@ -35,7 +41,11 @@ export async function fetchJSON<T>(
   url: string,
   init?: RequestInit & { timeoutMs?: number },
 ): Promise<T> {
-  const { timeoutMs, ...rest } = init ?? {};
+  const { timeoutMs, headers, ...base } = init ?? {};
+  const rest: RequestInit = {
+    ...base,
+    headers: APP_KEY ? { ...(headers as Record<string, string>), [APP_KEY_HEADER]: APP_KEY } : headers,
+  };
   const controller = timeoutMs ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
