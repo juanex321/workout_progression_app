@@ -1,5 +1,7 @@
+import os
 import sys
 import unittest
+from unittest.mock import patch
 from datetime import date, datetime
 from pathlib import Path
 
@@ -241,6 +243,22 @@ class MevProgressionTests(unittest.TestCase):
 
         self.assertEqual(get_days_since_last_trained(self.db, "Quads", date(2026, 10, 29)), 8)
         self.assertIsNone(get_days_since_last_trained(self.db, "Glutes", date(2026, 10, 29)))
+
+    def test_days_since_last_trained_counts_local_days_not_utc(self):
+        leg_extension = self.add_we("Leg Extension", "Quads")
+        previous = self.add_session(1)
+        # 02:00 UTC on Oct 22 is 22:00 on Oct 21 in New York.
+        self.db.add(
+            Set(
+                session_id=previous.id, workout_exercise_id=leg_extension.id,
+                set_number=1, weight=150.0, reps=12, logged_at=datetime(2026, 10, 22, 2, 0),
+            )
+        )
+        self.add_session(2, completed=0)
+        self.db.commit()
+
+        with patch.dict(os.environ, {"APP_TIMEZONE": "America/New_York"}):
+            self.assertEqual(get_days_since_last_trained(self.db, "Quads", date(2026, 10, 23)), 2)
 
     def test_recovery_days_follow_the_soreness_answer(self):
         self.assertEqual(derive_recovery_days(1, 8), 0)

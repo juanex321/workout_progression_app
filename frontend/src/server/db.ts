@@ -78,9 +78,19 @@ export async function withTransaction<T>(fn: (db: Db) => Promise<T>): Promise<T>
   }
 }
 
-/** Today's date in UTC as YYYY-MM-DD (the API runtime's clock, like date.today() on Vercel). */
-export function todayUtc(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+/** The lifter's time zone: training days follow their calendar, not UTC's (progression.py app_timezone). */
+export function appTimeZone(): string {
+  return process.env.APP_TIMEZONE || "America/New_York";
+}
+
+/** Today's date in APP_TIMEZONE as YYYY-MM-DD. */
+export function localToday(now: Date = new Date(), timeZone: string = appTimeZone()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
 }
 
 /** Whole days between two YYYY-MM-DD dates (b - a). */

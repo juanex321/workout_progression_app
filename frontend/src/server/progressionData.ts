@@ -3,7 +3,7 @@
 // mirrors its Python counterpart; results are cached per request, as the
 // Python code caches them per SQLAlchemy session.
 
-import { daysBetween, todayUtc, type Db } from "./db";
+import { appTimeZone, daysBetween, localToday, type Db } from "./db";
 import { isFinisherName } from "@/lib/engine";
 import type { FeedbackInput, LoggedSetInput, ProgressionContext } from "@/lib/engine";
 
@@ -99,18 +99,19 @@ export class ProgressionQueries {
     });
   }
 
-  /** get_days_since_last_trained: days from the muscle's last completed set to today (UTC). */
-  daysSinceLastTrained(muscleGroup: string | null, today: string = todayUtc()): Promise<number | null> {
+  /** get_days_since_last_trained: days from the muscle's last completed set to today, in APP_TIMEZONE. */
+  daysSinceLastTrained(muscleGroup: string | null, today: string = localToday()): Promise<number | null> {
     if (!muscleGroup) return Promise.resolve(null);
     return this.memo(`days_since:${muscleGroup}:${today}`, async () => {
+      // logged_at holds the database's now(), which is UTC.
       const { rows } = await this.db.query<{ last_day: string | null }>(
-        `SELECT max(st.logged_at)::date::text AS last_day
+        `SELECT (max(st.logged_at) AT TIME ZONE 'UTC' AT TIME ZONE $2)::date::text AS last_day
            FROM sets st
            JOIN sessions s ON st.session_id = s.id
            JOIN workout_exercises we ON st.workout_exercise_id = we.id
            JOIN exercises e ON we.exercise_id = e.id
           WHERE e.muscle_group = $1 AND s.completed = 1`,
-        [muscleGroup],
+        [muscleGroup, appTimeZone()],
       );
       const lastDay = rows[0]?.last_day ?? null;
       return lastDay === null ? null : Math.max(0, daysBetween(lastDay, today));
