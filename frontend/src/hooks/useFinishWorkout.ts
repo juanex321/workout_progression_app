@@ -1,7 +1,7 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { getOutbox, workoutQueryKey } from "@/lib/offline";
+import { getOutbox, getSnapshot, workoutQueryKey } from "@/lib/offline";
 
 /** Thrown when sets or feedback are still waiting for a signal. */
 export class PendingWritesError extends Error {
@@ -29,6 +29,7 @@ export function useFinishWorkout() {
     networkMode: "always",
     retry: 0,
     onSuccess: (_next, sessionId) => {
+      getSnapshot().clear(sessionId);
       queryClient.invalidateQueries({ queryKey: ["current-session"] });
       queryClient.invalidateQueries({ queryKey: workoutQueryKey(sessionId) });
       queryClient.invalidateQueries({ queryKey: ["workout-data-v2"] });
