@@ -41,6 +41,18 @@ class StartupTests(unittest.TestCase):
             init.assert_not_called()
             seed.assert_not_called()
 
+    def test_app_key_guards_the_api_but_not_health(self):
+        from fastapi.testclient import TestClient
+
+        client = TestClient(index.app)  # not as a context manager: no startup, no DB
+        with patch.dict(os.environ, {"APP_KEY": "secret"}):
+            self.assertEqual(client.get("/api/missing").status_code, 401)
+            self.assertEqual(client.get("/api/missing", headers={"x-app-key": "wrong"}).status_code, 401)
+            self.assertEqual(client.get("/api/missing", headers={"x-app-key": "secret"}).status_code, 404)
+            self.assertEqual(client.get("/api/health").status_code, 200)
+        with patch.dict(os.environ, {"APP_KEY": ""}):
+            self.assertEqual(client.get("/api/missing").status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()
