@@ -1,5 +1,4 @@
-// GET /api/workout-data: the TypeScript port of get_workout_data in
-// api/routes/exercises.py. Returns everything the frontend needs for a session.
+// GET /api/workout-data: everything the frontend needs for a session.
 
 import type { Db } from "./db";
 import { HttpError } from "./http";

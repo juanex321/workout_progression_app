@@ -1,4 +1,4 @@
-// Session exercise rotation and defaults. TypeScript port of plan.py.
+// Session exercise rotation and defaults.
 
 export const HAMSTRING_PUSH_EXERCISE = "Romanian Deadlift";
 export const HAMSTRING_PULL_EXERCISE = "Leg Curl";

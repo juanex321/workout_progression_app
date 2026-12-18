@@ -6,35 +6,33 @@ Use `PROJECT_CONTEXT.md` as the canonical, shared project memory for this reposi
 
 ## Architecture
 
-Important import detail:
-
-- `api/index.py` inserts `api/` ahead of the repo root on `sys.path`
-- Bare imports like `from db import ...` resolve to `api/db.py` inside the API runtime
-- Shared modules such as `progression.py` still import `db` by bare name, so they pick up `api/db.py` when running under the API
-- Root `db.py` is only a shim that loads `api/db.py` as module `db`, so scripts, tests, Alembic and the API all share one model stack
+One Next.js app in `frontend/` holds the UI, the API (`src/app/api` route handlers backed by
+`src/server/`) and the progression engine (`src/lib/engine/`). Postgres (Neon) is reached with
+`pg` and plain SQL. The Python/FastAPI app was retired; it is only in git history.
 
 ## Development Commands
 
-Set `BACKEND_URL` when the API is not on `http://localhost:8000`.
+Run from `frontend/`:
 
-### Root scripts and tests
 ```bash
-pip install -r requirements.txt
-python init_db.py
-python -m pytest
-python scripts/generate_engine_fixtures.py   # after any progression rule change
-TEST_DATABASE_URL=postgresql://.../workout_test python scripts/generate_api_fixtures.py  # after API changes
-cd frontend && TEST_DATABASE_URL=... npm test  # engine + API parity
+npm install
+npm run migrate        # needs DATABASE_URL; creates/updates the schema and default data
+npm run dev
+npm run lint && npx tsc --noEmit
+TEST_DATABASE_URL=postgresql://.../workout_test npm test   # db name must contain "test"; it is wiped
+npm run build
 ```
 
 ## Key Conventions
 
-- Keep UI logic in `frontend/`
-- Keep API orchestration in `api/`, mirrored in `frontend/src/server/` + `frontend/src/app/api/` (keep both in lockstep until the Python API is retired)
-- Keep progression logic in `progression.py`, mirrored in `frontend/src/lib/engine/` (keep both in lockstep)
-- Use `with get_session() as db:` for root DB operations
-- Database URL resolution in `api/db.py`: `DATABASE_URL` env var, then local SQLite fallback
-- Define models only in `api/db.py`; root `db.py` must stay a shim
+- Keep UI logic in `frontend/src/{app,components,hooks}`
+- Keep API orchestration in `frontend/src/server/` + `frontend/src/app/api/`
+- Keep progression rules pure (no I/O) in `frontend/src/lib/engine/`
+- Schema changes are new SQL files in `frontend/src/server/migrations/` (never edit an applied
+  one), run against Neon with `npm run migrate` before merging the code that needs them.
+  The API never creates or alters tables
+- `engine.test.ts` and `api.test.ts` replay frozen fixtures; change a fixture only when a rule
+  or response changes on purpose
 - Frontend writes go through the offline outbox (`frontend/src/lib/offline/`), never straight `fetch`; write endpoints must stay idempotent upserts
 
 ## Progression System

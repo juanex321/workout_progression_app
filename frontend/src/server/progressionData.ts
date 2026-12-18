@@ -1,7 +1,5 @@
-// Database queries behind a recommendation: the TypeScript port of the query
-// helpers in progression.py and of gather_progression_context. Each query
-// mirrors its Python counterpart; results are cached per request, as the
-// Python code caches them per SQLAlchemy session.
+// Database queries behind a recommendation: gathers the history the pure
+// engine in src/lib/engine needs. Results are cached per request.
 
 import { appTimeZone, daysBetween, localToday, type Db } from "./db";
 import { isFinisherName } from "@/lib/engine";

@@ -1,5 +1,5 @@
-// Small HTTP helpers for route handlers: FastAPI-compatible error bodies
-// ({"detail": ...}) and request validation.
+// Small HTTP helpers for route handlers: error bodies in the {"detail": ...} shape the frontend expects
+// and request validation.
 
 export class HttpError extends Error {
   constructor(

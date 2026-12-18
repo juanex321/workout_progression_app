@@ -1,6 +1,5 @@
-// Data contract shared with progression.py (gather_progression_context /
-// recommend_from_context). Keys are snake_case to match the database columns
-// and the Python-generated parity fixtures.
+// Engine input/output contract. Keys are snake_case to match the database
+// columns and the recorded fixtures.
 
 export interface FeedbackInput {
   soreness: number | null;

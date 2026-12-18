@@ -1,6 +1,6 @@
-// Replays requests recorded from the FastAPI app (scripts/generate_api_fixtures.py)
-// against the Next.js route handlers on a fresh Postgres database. Every
-// response must match the Python API exactly.
+// Replays requests recorded from the retired FastAPI app (fixtures/api.json,
+// now frozen) against the Next.js route handlers on a fresh Postgres database
+// built by the migrations. Every response must still match the recording.
 //
 // Needs TEST_DATABASE_URL (a throwaway database whose name contains "test").
 // CI provides one; locally the suite is skipped without it.
@@ -74,10 +74,9 @@ async function resetDatabase() {
   try {
     await client.query("DROP SCHEMA public CASCADE");
     await client.query("CREATE SCHEMA public");
-    for (const statement of fixtures.schema) await client.query(statement);
-    const { seedDefaultData } = await import("./seed");
-    // seedDefaultData only needs query(); a plain Client works.
-    await seedDefaultData(client as never);
+    const { runMigrations } = await import("./migrate");
+    // runMigrations only needs query(); a plain Client works.
+    await runMigrations(client as never);
   } finally {
     await client.end();
   }
@@ -93,7 +92,7 @@ async function runSql(sql: string) {
   }
 }
 
-describe.skipIf(!enabled)("Next.js API matches the FastAPI app", () => {
+describe.skipIf(!enabled)("Next.js API matches the recorded API behaviour", () => {
   beforeAll(loadRoutes);
   afterAll(async () => closePool?.());
 

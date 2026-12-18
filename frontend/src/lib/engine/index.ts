@@ -1,5 +1,5 @@
-// Pure workout progression engine (no I/O). See progression.py for the Python
-// original; engine.test.ts keeps both in lockstep via generated fixtures.
+// Pure workout progression engine (no I/O). engine.test.ts checks it against
+// recorded cases; change a rule there on purpose, never by accident.
 export * from "./constants";
 export * from "./plan";
 export * from "./progression";

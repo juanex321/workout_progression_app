@@ -1,4 +1,4 @@
-// Pure progression engine: a TypeScript port of the pure core of progression.py.
+// Pure progression engine.
 // Every set is trained to failure; sets move at most +/-1 per session from
 // feedback, reps aim for last first-set reps + 1, and weight is carried forward.
 

@@ -12,10 +12,10 @@ import {
 } from "./index";
 import type { FeedbackInput, ProgressionContext, Recommendation } from "./types";
 
-// Fixtures are generated from the Python engine by
-// scripts/generate_engine_fixtures.py; test_engine_fixtures.py keeps them current.
+// Fixtures were recorded from the retired Python engine and are now frozen
+// regression cases. Change one only when a progression rule changes on purpose.
 
-describe("parity with the Python engine", () => {
+describe("matches the recorded progression rules", () => {
   it("deriveRecoveryDays", () => {
     for (const { args, expected } of fixtures.derive_recovery_days) {
       const [soreness, days, reported] = args as (number | null)[];

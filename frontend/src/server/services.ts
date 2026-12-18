@@ -1,4 +1,4 @@
-// Session, set, draft and feedback operations: the TypeScript port of api/services.py.
+// Session, set, draft and feedback operations.
 
 import { localToday, type Db } from "./db";
 import { HttpError } from "./http";

@@ -1,5 +1,5 @@
-// Baseline data for a fresh database: the TypeScript port of seed_default_data
-// in api/db.py (exercise catalog, one program, one workout). Idempotent.
+// Baseline data for a fresh database (exercise catalog, one program, one
+// workout). Run by `npm run migrate` after the schema migrations. Idempotent.
 
 import type { Db } from "./db";
 import { EXERCISE_MUSCLE_GROUPS } from "@/lib/engine";
