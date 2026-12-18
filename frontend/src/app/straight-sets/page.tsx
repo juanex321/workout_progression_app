@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { SessionHeader } from "@/components/SessionHeader";
 import { MuscleGroupCard } from "@/components/MuscleGroupCard";
 import { FinishButton } from "@/components/FinishButton";
+import { RestTimer } from "@/components/RestTimer";
 import { SyncStatus } from "@/components/SyncStatus";
 
 const SLOW_LOAD_MS = 3000;
@@ -171,6 +172,7 @@ export default function StraightSetsPage() {
           )}
         </div>
       ) : null}
+      <RestTimer />
     </main>
   );
 }
