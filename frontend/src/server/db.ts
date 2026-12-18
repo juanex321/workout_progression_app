@@ -13,7 +13,7 @@ export type Db = PoolClient;
 
 let pool: Pool | undefined;
 
-/** Accept the same pasted forms of DATABASE_URL as api/db.py. */
+/** Accept pasted forms of DATABASE_URL (a `psql '...'` command, quotes, leading text). */
 export function normalizeDatabaseUrl(raw: string): string {
   let url = raw.trim();
   if (url.toLowerCase().startsWith("psql ")) url = url.slice(5).trim();
@@ -22,7 +22,9 @@ export function normalizeDatabaseUrl(raw: string): string {
   }
   const start = url.search(/postgres(ql)?:\/\//);
   if (start > 0) url = url.slice(start);
-  return url;
+  // pg already treats prefer/require/verify-ca as verify-full and warns on every
+  // cold start that this will change; saying verify-full keeps today's behaviour.
+  return url.replace(/([?&]sslmode=)(prefer|require|verify-ca)(?=&|$)/i, "$1verify-full");
 }
 
 export function databaseUrl(): string {
@@ -56,7 +58,7 @@ async function connect(): Promise<PoolClient> {
   try {
     return await getPool().connect();
   } catch {
-    // Neon may be waking from suspension: one short retry, like api/deps.py.
+    // Neon may be waking from suspension: one short retry.
     await new Promise((resolve) => setTimeout(resolve, 2000));
     return getPool().connect();
   }
@@ -78,7 +80,7 @@ export async function withTransaction<T>(fn: (db: Db) => Promise<T>): Promise<T>
   }
 }
 
-/** The lifter's time zone: training days follow their calendar, not UTC's (progression.py app_timezone). */
+/** The lifter's time zone: training days follow their calendar, not UTC's. */
 export function appTimeZone(): string {
   return process.env.APP_TIMEZONE || "America/New_York";
 }

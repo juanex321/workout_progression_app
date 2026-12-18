@@ -1,5 +1,4 @@
-// Progression constants. Mirrors progression.py; parity is enforced by
-// engine.test.ts against fixtures generated from the Python engine.
+// Progression constants (checked by engine.test.ts against recorded cases).
 
 export const DEFAULT_BASE_WEIGHT = 50.0;
 export const INITIAL_EXERCISE_WEIGHTS: Readonly<Record<string, number>> = {

@@ -1,15 +1,3 @@
-# Python cache
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
-
-# Virtual environments
-venv/
-env/
-ENV/
-
 # IDE
 .vscode/
 .idea/
@@ -24,16 +12,6 @@ Thumbs.db
 # Logs
 *.log
 
-# Database
-workout.db
-workout.db-journal
-
-# Database backups (keep locally, don't commit)
-db_backups/
-
-# Alembic
-alembic/__pycache__/
-
 # Node / Next.js
 node_modules/
 frontend/.next/
@@ -41,7 +19,6 @@ frontend/out/
 frontend/next-env.d.ts
 frontend/tsconfig.tsbuildinfo
 .test-artifacts/
-.vercel-api-candidate/
 .vercel/
 .env
 .env.local

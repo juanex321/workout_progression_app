@@ -47,32 +47,23 @@ The app rotates through exercises automatically:
 
 | Component | Technology |
 |-----------|------------|
-| Frontend | Next.js 16 |
-| API | FastAPI (Python) |
-| Database (Cloud) | PostgreSQL (Neon) |
-| Database (Local) | SQLite |
-| ORM | SQLAlchemy 2.0 |
-| Python | 3.12 (production) |
+| App and API | Next.js 16 (TypeScript), route handlers in `frontend/src/app/api` |
+| Database | PostgreSQL (Neon), via `pg` with plain SQL |
+| Hosting | Vercel |
+| Offline | Writes queue on the phone and sync in the background; a service worker keeps the app shell |
 
 ## Project Structure
 
 ```
 workout_progression_app/
-├── api/                   # FastAPI app
-│   ├── index.py           # App entry point (port 8000)
-│   ├── db.py              # API DB config & models
-│   ├── services.py        # CRUD operations
-│   ├── schemas.py         # Pydantic request/response models
-│   ├── deps.py            # FastAPI DB dependency
-│   └── routes/            # sessions, exercises, feedback, progression
-├── frontend/              # Next.js app (port 3000)
-│   └── src/
-├── db.py                  # SQLAlchemy models (used by scripts/tests)
-├── services.py            # Legacy root service layer
-├── progression.py         # Volume & rep progression logic
-├── plan.py                # Exercise rotation configuration
-├── init_db.py             # Database seeding script
-└── scripts/               # One-off maintenance scripts
+└── frontend/
+    ├── scripts/migrate.ts      # `npm run migrate`: apply schema migrations + seed data
+    └── src/
+        ├── app/                # Pages and the API route handlers (app/api)
+        ├── components/, hooks/ # UI
+        ├── lib/engine/         # Progression rules and exercise rotation (pure, no I/O)
+        ├── lib/offline/        # Outbox, saved workout copy, sync
+        └── server/             # Database access, services, migrations/*.sql
 ```
 
 ## Database Schema
@@ -92,58 +83,49 @@ Program (1) ─── (*) Workout (1) ─── (*) WorkoutExercise ─── Ex
 - **Set**: Logged set with `weight`, `reps`, `logged_at`
 - **Feedback**: Per muscle group with `soreness`, `pump`, `workload` (1-4 scale)
 
+The schema lives in `frontend/src/server/migrations/` as plain SQL files, applied in name
+order by `npm run migrate` and recorded in the `schema_migrations` table.
+
 ## Quick Start
 
 ### Local Development
 
+You need Node 22 and a Postgres database (any local one works).
+
 ```bash
-# Clone and install Python deps (API runtime + dev tooling such as pytest/alembic)
 git clone <repo-url>
-cd workout_progression_app
-pip install -r requirements.txt
-
-# Install frontend deps
-cd frontend && npm install && cd ..
-
-# Initialize database
-python init_db.py
-
-# Start API (port 8000)
-cd api && uvicorn index:app --reload
-
-# Start frontend (port 3000, separate terminal)
-cd frontend && npm run dev
+cd workout_progression_app/frontend
+npm install
+cp .env.example .env.local   # then set DATABASE_URL
+npm run migrate              # create the tables and default data
+npm run dev                  # http://localhost:3000
 ```
 
-Copy `frontend/.env.example` to `frontend/.env.local` and set `BACKEND_URL` if your API runs somewhere other than `http://localhost:8000`.
-
-SQLite database (`workout.db`) is created automatically for local dev.
+Tests: `TEST_DATABASE_URL=postgresql://.../workout_test npm test` (the database name must
+contain "test"; it is wiped).
 
 ### Deployment
 
 | Piece | Where it runs | How it deploys |
 |-------|---------------|----------------|
-| Frontend + API (`frontend/`, API in `frontend/src/app/api`) | Vercel project `workout-progression-app` | Automatically from GitHub (previews per PR, production from `main`) |
-| Database | Neon Postgres | `DATABASE_URL` on the frontend project (Production and Preview) |
-| Rollback API (`api/` + `progression.py`, `plan.py`) | Vercel project `workout-progression-api-candidate` (FastAPI, Python 3.12) | Manually: `python scripts/package_vercel_api.py`, then deploy `.vercel-api-candidate/` (see `HOSTING_MIGRATION.md`) |
+| App + API (`frontend/`) | Vercel project `workout-progression-app` | Automatically from GitHub (previews per PR, production from `main`) |
+| Database | Neon Postgres | `DATABASE_URL` on the Vercel project (Production and Preview) |
 
-Production sets `API_MODE=next`, so the TypeScript route handlers in `frontend/src/app/api`
-answer `/api/*` directly from Neon, and merging to `main` deploys app and API together.
-To roll back to the FastAPI app, remove `API_MODE` (or set it to `python`) on the frontend
-project and redeploy: `/api/*` is then rewritten to `BACKEND_URL` again.
+A schema change is a new file in `frontend/src/server/migrations/`. Run `npm run migrate`
+against Neon (with its `DATABASE_URL`) before merging code that needs it.
 
 ## Configuration
 
-Edit `plan.py` to customize:
+Edit `frontend/src/lib/engine/plan.ts` to customize the rotation and defaults:
 
-```python
-# Hamstring exercise by upper-body focus
-HAMSTRING_PUSH_EXERCISE = "Romanian Deadlift"
-HAMSTRING_PULL_EXERCISE = "Leg Curl"
+```ts
+// Hamstring exercise by upper-body focus
+export const HAMSTRING_PUSH_EXERCISE = "Romanian Deadlift";
+export const HAMSTRING_PULL_EXERCISE = "Leg Curl";
 
-# Default targets
-DEFAULT_TARGET_SETS = 4
-DEFAULT_TARGET_REPS = 10
+// Default targets
+export const DEFAULT_TARGET_SETS = 4;
+export const DEFAULT_TARGET_REPS = 10;
 ```
 
 ## License
