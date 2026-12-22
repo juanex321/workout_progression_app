@@ -21,19 +21,46 @@ export function SyncStatus({ showingSavedCopy }: { showingSavedCopy?: boolean })
   const state = useOutboxState();
   const outbox = getOutbox();
 
-  if (state.rejected > 0) {
-    return (
-      <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-400/25 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-        <span>
-          The server refused {plural(state.rejected, "change")}. Check the last sets you logged.
-        </span>
-        <button type="button" onClick={() => outbox.clearRejected()} className="shrink-0 underline">
+  const rejected = state.rejected > 0 && (
+    <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-red-400/25 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+      <span>
+        The server refused {plural(state.rejected, "change")}. Reload to see what was saved.
+      </span>
+      <span className="flex shrink-0 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            outbox.clearRejected();
+            window.location.reload();
+          }}
+          className="underline"
+        >
+          Reload
+        </button>
+        <button type="button" onClick={() => outbox.clearRejected()} className="underline">
           Dismiss
         </button>
-      </div>
-    );
-  }
+      </span>
+    </div>
+  );
 
+  return (
+    <>
+      {rejected}
+      <SyncBanner state={state} outbox={outbox} showingSavedCopy={showingSavedCopy} />
+    </>
+  );
+}
+
+function SyncBanner({
+  state,
+  outbox,
+  showingSavedCopy,
+}: {
+  state: ReturnType<typeof useOutboxState>;
+  outbox: ReturnType<typeof getOutbox>;
+  showingSavedCopy?: boolean;
+}) {
   if (state.pending > 0) {
     const waiting = plural(state.pending, "change");
     return (

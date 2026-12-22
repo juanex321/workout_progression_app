@@ -71,6 +71,7 @@ export function postJSON<T>(url: string, body: unknown, timeoutMs?: number): Pro
 // Reads give up after this long so a weak signal falls back to the copy saved
 // on the phone instead of spinning. Neon can take a few seconds to wake.
 export const READ_TIMEOUT_MS = 10_000;
+const FINISH_TIMEOUT_MS = 15_000;
 
 export const api = {
   getCurrentWorkout(): Promise<WorkoutDataResponse> {
@@ -78,11 +79,11 @@ export const api = {
   },
 
   getCurrentSession(): Promise<SessionResponse> {
-    return fetchJSON(`${BASE}/sessions/current`);
+    return fetchJSON(`${BASE}/sessions/current`, { timeoutMs: READ_TIMEOUT_MS });
   },
 
   getSessionByNumber(sessionNumber: number): Promise<SessionResponse> {
-    return fetchJSON(`${BASE}/sessions/${sessionNumber}`);
+    return fetchJSON(`${BASE}/sessions/${sessionNumber}`, { timeoutMs: READ_TIMEOUT_MS });
   },
 
   getWorkoutData(sessionId: number): Promise<WorkoutDataResponse> {
@@ -92,7 +93,9 @@ export const api = {
   },
 
   getWorkoutDataByNumber(sessionNumber: number): Promise<WorkoutDataResponse> {
-    return fetchJSON(`${BASE}/workout-data?session_number=${sessionNumber}`);
+    return fetchJSON(`${BASE}/workout-data?session_number=${sessionNumber}`, {
+      timeoutMs: READ_TIMEOUT_MS,
+    });
   },
 
   // Writes normally go through the offline outbox (lib/offline/outbox.ts),
@@ -114,8 +117,10 @@ export const api = {
   },
 
   completeSession(sessionId: number): Promise<SessionResponse> {
+    // Safe to retry: completing an already completed session returns the next one.
     return fetchJSON(`${BASE}/sessions/${sessionId}/complete`, {
       method: "POST",
+      timeoutMs: FINISH_TIMEOUT_MS,
     });
   },
 };
