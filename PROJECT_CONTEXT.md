@@ -51,6 +51,10 @@ Tables (see `frontend/src/server/migrations/0001_baseline.sql`):
   gives recovery days; otherwise `deriveRecoveryDays` infers them from days
   since the muscle was last trained. Fast or slow recovery feeds today's set count.
 - Days are calendar days in `APP_TIMEZONE` (default `America/New_York`)
+- A completed session's recovery days are kept when its feedback is edited with the same
+  soreness (the "days since last trained" gap no longer applies); the UI hides Edit there
+- Rotation (`TOTAL_WORKOUTS` in `server/services.ts`) is 12 sessions: LCM of the 3 leg
+  focuses and the 4-session pull-main cycle (Lat Pulldown / Cable Row). 6 repeated Lat Pulldown
 
 Main entry points (`frontend/src/lib/engine/`):
 
@@ -64,7 +68,9 @@ Tests that guard the rules:
   retired Python engine and now frozen
 - `server/api.test.ts` replays `server/fixtures/api.json`: two simulated training blocks of
   requests and the exact responses expected
-- Change a fixture only when a rule or response changes on purpose, and say so in the PR
+- Change a fixture only when a rule or response changes on purpose, and say so in the PR.
+  Deliberate changes so far: recovery days on feedback edits (#54) and the 12-session
+  rotation (#55); these are bug fixes, don't restore the old values
 
 ## Runtime and Env
 
@@ -95,12 +101,14 @@ Offline-first logging (`frontend/src/lib/offline/`):
 - Only the newest draft/soreness/feedback per key is kept; logged sets always send in order
 - The in-progress workout is saved on the phone (`snapshot.ts`): last server response plus
   synced writes; queued writes are applied on read (`applyWrite.ts` mirrors the server)
-- Reads time out after 10 s and fall back to that copy; the UI then retries every 20 s
+- Reads time out after 10 s and fall back to that copy; the UI then retries every 20 s.
+  Session navigation also times out at 10 s and Finish at 15 s (safe to retry)
 - Finishing a session needs the server: it flushes the outbox first and refuses while
   anything is still queued
 - `public/sw.js` keeps the app shell (pages, `/_next/static`) on the phone; it never touches `/api/*`.
   Registered in production builds only
-- `SyncStatus` shows queued/syncing/refused changes; hidden when everything is synced
+- `SyncStatus` shows queued/syncing/refused changes; hidden when everything is synced.
+  The refused banner stacks above the others and offers Reload
 - If a write endpoint's behaviour changes, update `applyWrite.ts` to match
 
 Useful commands (from `frontend/`):
@@ -124,13 +132,22 @@ PRs merge to `main` only after CI is green.
 - Keep progression rules pure in `src/lib/engine/` (no I/O); database reads for them in `progressionData.ts`
 - Frontend writes go through the offline outbox, never straight `fetch`; write endpoints stay idempotent upserts
 - Server code (`src/server/`) must never be imported from client components
+- Route handlers range-check input (`inRange`, `requireSetRow` in `server/http.ts`): scales
+  follow `lib/feedbackLabels.ts`; bad input is a 422, which the outbox drops
+- `getCurrentSession` takes a per-workout advisory lock so concurrent requests can't each
+  create a session; every caller runs in `withTransaction`
+- Workout loads call `ProgressionQueries.prefetch` (batched queries); keep new per-exercise
+  lookups batched there
+- Rest-pause timer: `lib/restTimer.ts` + `components/RestTimer.tsx`; logging a set starts
+  10 s (`REST_SECONDS`), each log restarts it, it stops when the muscle's sets are all logged
+  or its card unmounts
 
 ## Risks / Attention Points
 
 - Production and Preview share the Neon database: preview deployments write real data
 - A migration must be run against Neon by hand before the code that needs it is merged
-- The frozen fixtures are the only record of the original Python behaviour; review fixture
-  diffs carefully
+- The frozen fixtures are the only record of the original Python behaviour (apart from the
+  deliberate fixes listed under Progression System tests); review fixture diffs carefully
 
 ## Quick Orientation Path
 
