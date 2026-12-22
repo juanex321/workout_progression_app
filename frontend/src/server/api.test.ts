@@ -118,6 +118,25 @@ describe.skipIf(!enabled)("Next.js API matches the recorded API behaviour", () =
     }, 120_000);
   }
 
+  it("concurrent session requests create only one session", async () => {
+    await resetDatabase();
+    const current = () => send({ type: "request", method: "GET", path: "/api/sessions/current", status: 200 });
+    const first = await Promise.all([current(), current(), current()]);
+    const finish = () => send({ type: "request", method: "POST", path: "/api/sessions/1/complete", status: 200 });
+    const next = await Promise.all([finish(), finish(), current()]);
+    const ids = (rs: { json: unknown }[]) => new Set(rs.map((r) => (r.json as { session_id: number }).session_id));
+    expect(ids(first).size).toBe(1);
+    expect(ids(next.slice(0, 2)).size).toBe(1);
+    const client = new Client({ connectionString: testUrl });
+    await client.connect();
+    try {
+      const { rows } = await client.query("SELECT count(*)::int AS n FROM sessions");
+      expect(rows[0].n).toBe(2);
+    } finally {
+      await client.end();
+    }
+  }, 120_000);
+
   it("feedback edit recomputes recovery days unless still 'Healed a while ago'", async () => {
     await resetDatabase();
     const { json } = await send({ type: "request", method: "GET", path: "/api/sessions/current", status: 200 });

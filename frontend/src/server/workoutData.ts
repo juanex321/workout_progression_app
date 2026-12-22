@@ -6,7 +6,7 @@ import { ProgressionQueries, type WorkoutExerciseRow } from "./progressionData";
 import {
   getCurrentSession,
   getDefaultWorkoutId,
-  getExerciseLastSessionMetadata,
+  buildLastSessionMetadata,
   getSessionById,
   getSessionByNumber,
   getSetDraftsByWorkoutExercise,
@@ -160,6 +160,15 @@ export async function getWorkoutData(db: Db, sessionId: number | null, sessionNu
   }
 
   const queries = new ProgressionQueries(db);
+  await queries.prefetch({
+    muscleGroups: [...new Set(workoutExercises.map((we) => we.muscle_group).filter((m): m is string => !!m))],
+    workoutExerciseIds: weIds,
+    workoutId,
+    sessionExerciseNames: exerciseNames,
+    sessionId: sess.id,
+    sessionNumber: sess.session_number,
+    daysSince: !sess.completed,
+  });
   const muscleGroups: Record<string, {
     exercises: unknown[];
     feedback_summary: string;
@@ -200,10 +209,8 @@ export async function getWorkoutData(db: Db, sessionId: number | null, sessionNu
       we.target_sets = recommendation.target_sets;
     }
 
-    const [lastSessionSummary, weightRecommendation] = await getExerciseLastSessionMetadata(
-      db,
-      we.id,
-      sess.session_number,
+    const [lastSessionSummary, weightRecommendation] = buildLastSessionMetadata(
+      await queries.previousCompletedSets(we.id, sess.session_number),
     );
 
     muscleGroups[muscleGroup].exercises.push({
