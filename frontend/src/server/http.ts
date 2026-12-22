@@ -113,3 +113,24 @@ export function requireObject(value: unknown, location: (string | number)[]): Re
   if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
   throw validationError(location, "Input should be a valid dictionary");
 }
+
+/** value, or a 422 when it is outside [min, max]. */
+export function inRange(value: number, location: (string | number)[], min: number, max = Infinity): number {
+  if (value < min) throw validationError(location, `Input should be greater than or equal to ${min}`);
+  if (value > max) throw validationError(location, `Input should be less than or equal to ${max}`);
+  return value;
+}
+
+/** A set row's set_number (>= 1), weight (>= 0) and reps (>= 0). */
+export function requireSetRow(row: Record<string, unknown>, location: (string | number)[]) {
+  const int = (field: string) => {
+    const parsed = parseIntLike(row[field]);
+    if (parsed === null) throw validationError([...location, field], "Input should be a valid integer");
+    return parsed;
+  };
+  return {
+    set_number: inRange(int("set_number"), [...location, "set_number"], 1),
+    weight: inRange(requireNumber(row.weight, [...location, "weight"]), [...location, "weight"], 0),
+    reps: inRange(int("reps"), [...location, "reps"], 0),
+  };
+}
