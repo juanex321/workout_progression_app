@@ -41,6 +41,8 @@ function Stepper({
   muted?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  // Raw text while typing, so the field can be emptied; committed values are clamped.
+  const [draft, setDraft] = useState<string | null>(null);
 
   if (readOnly) {
     return (
@@ -75,14 +77,14 @@ function Stepper({
           ref={inputRef}
           type="number"
           inputMode={inputMode}
-          value={value || ""}
+          value={draft ?? (value || "")}
           onChange={(e) => {
-            const parsed =
-              inputMode === "decimal"
-                ? parseFloat(e.target.value) || 0
-                : parseInt(e.target.value) || 0;
-            onChange(Math.max(min, parsed));
+            const text = e.target.value;
+            setDraft(text);
+            const parsed = inputMode === "decimal" ? parseFloat(text) : parseInt(text);
+            if (!Number.isNaN(parsed) && parsed >= min) onChange(parsed);
           }}
+          onBlur={() => setDraft(null)}
           disabled={disabled}
           aria-label={muted ? `${suffix} from last session` : suffix}
           className={`h-full w-full min-w-0 bg-transparent px-0.5 text-center text-base font-bold focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 disabled:opacity-50 sm:px-2 sm:text-lg ${muted ? "text-zinc-400" : "text-zinc-50"}`}

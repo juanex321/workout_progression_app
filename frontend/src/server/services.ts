@@ -10,8 +10,8 @@ export const WEIGHT_RECOMMENDATION_STANDARD =
 export const WEIGHT_RECOMMENDATION_STRONG =
   "Strong candidate for a weight increase — add 2.5–5 lb next session";
 
-/** Rotation length: LCM of the three lower-body and two upper-body rotations. */
-const TOTAL_WORKOUTS = 6;
+/** Rotation length: LCM of the 3 leg focuses and the 4-session pull-main cycle. */
+const TOTAL_WORKOUTS = 12;
 
 export interface SessionRow {
   id: number;
