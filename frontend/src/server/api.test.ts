@@ -161,5 +161,14 @@ describe.skipIf(!enabled)("Next.js API matches the recorded API behaviour", () =
     await post("/api/feedback/soreness", { muscle_group: "Back", soreness: 2, recovery_days: 3 });
     await post("/api/feedback/muscle-group", { muscle_group: "Back", soreness: 2, ...full });
     expect(await recovery("Back")).toBe(3);
+
+    // Editing a completed session keeps its days unless the answer changed.
+    await post("/api/feedback/soreness", { muscle_group: "Quads", soreness: 3 });
+    await runSql(`UPDATE feedback SET recovery_days = 4 WHERE muscle_group = 'Quads'`);
+    await send({ type: "request", method: "POST", path: `/api/sessions/${session_id}/complete`, status: 200 });
+    await post("/api/feedback/muscle-group", { muscle_group: "Quads", soreness: 3, ...full });
+    expect(await recovery("Quads")).toBe(4);
+    await post("/api/feedback/muscle-group", { muscle_group: "Quads", soreness: 1, ...full });
+    expect(await recovery("Quads")).toBe(0);
   }, 120_000);
 });

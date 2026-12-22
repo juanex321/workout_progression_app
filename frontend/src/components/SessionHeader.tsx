@@ -23,6 +23,7 @@ export function SessionHeader({
         <button
           type="button"
           onClick={() => onNavigate(sessionNumber - 1)}
+          aria-label="Previous session"
           disabled={isNavigating || sessionNumber <= 1}
           className="h-12 w-12 rounded-2xl border border-white/10 bg-white/5 text-lg font-bold text-zinc-200 transition-colors active:bg-white/10 disabled:opacity-30"
         >
@@ -41,6 +42,7 @@ export function SessionHeader({
           <button
             type="button"
             onClick={() => onNavigate(sessionNumber + 1)}
+            aria-label="Next session"
             disabled={isNavigating || sessionNumber >= maxSession}
             className="h-12 w-12 rounded-2xl border border-white/10 bg-white/5 text-lg font-bold text-zinc-200 transition-colors active:bg-white/10 disabled:opacity-30"
           >

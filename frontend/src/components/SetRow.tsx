@@ -82,7 +82,9 @@ function Stepper({
             const text = e.target.value;
             setDraft(text);
             const parsed = inputMode === "decimal" ? parseFloat(text) : parseInt(text);
-            if (!Number.isNaN(parsed) && parsed >= min) onChange(parsed);
+            // An emptied box commits 0 so Log stays disabled until a number is typed.
+            if (text === "") onChange(0);
+            else if (!Number.isNaN(parsed) && parsed >= min) onChange(parsed);
           }}
           onBlur={() => setDraft(null)}
           disabled={disabled}

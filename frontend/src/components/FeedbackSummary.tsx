@@ -17,6 +17,7 @@ export function FeedbackSummary({
   muscleGroup,
   values,
   sessionId,
+  disabled,
   onSaved,
 }: FeedbackSummaryProps) {
   const [editing, setEditing] = useState(false);
@@ -52,14 +53,14 @@ export function FeedbackSummary({
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300">
           Feedback saved
         </p>
-        <button
+        {!disabled && <button
           type="button"
           onClick={() => setEditing(true)}
           aria-label={`Edit ${muscleGroup} feedback`}
           className="min-h-11 shrink-0 rounded-xl border border-white/15 bg-zinc-800 px-4 text-sm font-semibold text-zinc-200 active:bg-zinc-700"
         >
           Edit
-        </button>
+        </button>}
       </div>
 
       <dl className="mt-3 grid gap-2 sm:grid-cols-3">
