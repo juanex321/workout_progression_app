@@ -91,8 +91,10 @@ export function SorenessSelector({
               logged
             </span>
           <button
+            type="button"
             onClick={() => setExpanded(true)}
-            className="text-zinc-500 underline underline-offset-2 hover:text-zinc-300"
+            aria-label="Edit recovery answer"
+            className="-my-2 min-h-11 px-3 text-zinc-500 underline underline-offset-2 hover:text-zinc-300"
           >
             edit
           </button>
