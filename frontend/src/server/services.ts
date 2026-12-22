@@ -336,14 +336,15 @@ export async function saveMuscleGroupFeedback(
 ): Promise<void> {
   const days = await new ProgressionQueries(db).daysSinceLastTrained(muscleGroup);
   const recoveryDays = deriveRecoveryDays(soreness, days);
-  // "Healed a while ago" keeps the days reported with the soreness answer.
-  const updateRecovery = soreness !== SORENESS_HEALED_EARLY ? ", recovery_days = EXCLUDED.recovery_days" : "";
+  // Keep the days reported with "Healed a while ago" unless the answer changed.
   await db.query(
     `INSERT INTO feedback (session_id, muscle_group, soreness, pump, workload, recovery_days, created_at)
      VALUES ($1, $2, $3, $4, $5, $6, now())
      ON CONFLICT ON CONSTRAINT uq_feedback_session_muscle
      DO UPDATE SET soreness = EXCLUDED.soreness, pump = EXCLUDED.pump,
-                   workload = EXCLUDED.workload${updateRecovery}`,
-    [sessionId, muscleGroup, soreness, pump, workload, recoveryDays],
+                   workload = EXCLUDED.workload,
+                   recovery_days = CASE WHEN feedback.soreness = $7 AND EXCLUDED.soreness = $7
+                                        THEN feedback.recovery_days ELSE EXCLUDED.recovery_days END`,
+    [sessionId, muscleGroup, soreness, pump, workload, recoveryDays, SORENESS_HEALED_EARLY],
   );
 }

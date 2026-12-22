@@ -97,6 +97,7 @@ export function MuscleGroupCard({
   useEffect(() => {
     if (allSetsLogged) stopRest(muscleGroup);
   }, [allSetsLogged, muscleGroup]);
+  useEffect(() => () => stopRest(muscleGroup), [muscleGroup]);
   const handleSetLogged = useCallback(() => startRest(muscleGroup), [muscleGroup]);
 
   const showFeedback = allSetsLogged || feedbackComplete || sessionCompleted;
