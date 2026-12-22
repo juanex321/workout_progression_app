@@ -10,8 +10,10 @@ export const WEIGHT_RECOMMENDATION_STANDARD =
 export const WEIGHT_RECOMMENDATION_STRONG =
   "Strong candidate for a weight increase — add 2.5–5 lb next session";
 
-/** Rotation length: LCM of the three lower-body and two upper-body rotations. */
-const TOTAL_WORKOUTS = 6;
+/** Rotation length: LCM of the 3 leg focuses and the 4-session pull-main cycle. */
+const TOTAL_WORKOUTS = 12;
+/** Advisory lock namespace for session creation (any constant int4). */
+const SESSION_LOCK = 7301;
 
 export interface SessionRow {
   id: number;
@@ -55,6 +57,9 @@ export async function getSessionById(db: Db, sessionId: number): Promise<Session
 
 /** The most recent incomplete session, or a newly created next one. */
 export async function getCurrentSession(db: Db, workoutId: number): Promise<SessionRow> {
+  // Serialize per workout until commit so two concurrent calls (double-tap
+  // Finish, two tabs) can't both create the next session. Callers run in a transaction.
+  await db.query("SELECT pg_advisory_xact_lock($1, $2)", [SESSION_LOCK, workoutId]);
   const open = await db.query<SessionRow>(
     `SELECT ${SESSION_COLUMNS} FROM sessions
       WHERE workout_id = $1 AND completed = 0
@@ -110,29 +115,6 @@ interface MetadataSet {
 }
 
 /** get_previous_completed_exercise_sets: sets from the last completed session before this one. */
-export async function getPreviousCompletedExerciseSets(
-  db: Db,
-  workoutExerciseId: number,
-  beforeSessionNumber: number,
-): Promise<MetadataSet[]> {
-  const { rows } = await db.query<MetadataSet>(
-    `SELECT st.set_number, st.weight, st.reps
-       FROM sets st
-      WHERE st.workout_exercise_id = $1
-        AND st.session_id = (
-          SELECT s.id FROM sessions s
-           WHERE s.completed = 1
-             AND s.session_number < $2
-             AND EXISTS (SELECT 1 FROM sets x
-                          WHERE x.session_id = s.id AND x.workout_exercise_id = $1)
-           ORDER BY s.session_number DESC
-           LIMIT 1)
-      ORDER BY st.set_number ASC`,
-    [workoutExerciseId, beforeSessionNumber],
-  );
-  return rows;
-}
-
 export interface LastSessionSummary {
   last_weight: number;
   avg_reps: number;
@@ -181,16 +163,6 @@ export function buildLastSessionMetadata(
     recommendation = { level: "standard", message: WEIGHT_RECOMMENDATION_STANDARD, context_note: null };
   }
   return [summary, recommendation];
-}
-
-export async function getExerciseLastSessionMetadata(
-  db: Db,
-  workoutExerciseId: number,
-  beforeSessionNumber: number,
-) {
-  return buildLastSessionMetadata(
-    await getPreviousCompletedExerciseSets(db, workoutExerciseId, beforeSessionNumber),
-  );
 }
 
 export type SaveSetRow = Record<string, unknown>;
