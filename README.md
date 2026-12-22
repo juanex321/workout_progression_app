@@ -9,17 +9,17 @@ A smart workout tracking app that automatically adjusts your training volume and
 This app implements **feedback-driven progressive overload** - instead of following a fixed program, it adapts to YOUR body's response:
 
 ```
-Log Sets -> Submit Feedback -> App Adjusts Next Session
+Answer recovery -> Log sets -> Rate pump and workload -> App adjusts next session
 ```
 
-1. **You train** - Log weight, reps for each set
-2. **You rate the session** - After finishing all exercises for a muscle group, rate:
-   - **Soreness** (1-4): How sore/fatigued does the muscle feel?
-   - **Pump** (1-4): How good was the pump?
-   - **Workload** (1-4): Was it too easy, just right, or too much?
-3. **App adapts** - Next session automatically adjusts:
-   - **Sets** (primary): Increase if under-stimulated, decrease if overtrained
-   - **Reps** (secondary): Increase by 1 if hitting all targets (up to 15)
+1. **Before training a muscle** - say how it recovered since you last trained it:
+   Never got sore / Healed a while ago (you give the days) / Healed right on time / I'm still sore.
+   The app turns this into recovery days using the gap since that muscle was last trained.
+2. **You train** - log weight and reps for each set. Sets for a muscle are done in quick
+   succession (myo-rep style): logging a set starts a 10-second rest-pause timer that beeps
+   and vibrates at zero, then counts your overtime.
+3. **You rate the muscle** - after its last set: **Pump** (1-5) and **Workload** (1-5).
+4. **App adapts** - the next session adjusts sets by at most one, and rep targets.
 
 Every set is trained to failure - there's no RIR/reps-in-reserve target and no
 automatic deload. The feedback-driven +/-1 set adjustment is the only backoff
@@ -27,21 +27,28 @@ mechanism for overtraining.
 
 ### Progression Rules
 
-| Feedback Pattern | Action |
-|------------------|--------|
-| Low soreness + Low pump + Low workload | +1 set (no upper cap) |
-| High soreness OR High workload | -1 set (down to the muscle's minimum) |
-| First set hits target reps | +1 rep (up to 15) |
+| Signal | Action |
+|--------|--------|
+| Still sore, or recovery took 3+ days | -1 set this session (down to 1) |
+| Workload 4+ on the last two sessions, or a 4+ recent average | -1 set |
+| Recovered in 1 day or less on two exposures in a row, workload 3 or less | +1 set |
+| Anything else | Same sets |
+| Rep target | Last session's first-set reps + 1, kept within 8-15 |
 
-**Weights stay the same** - you manually increase weight when you're ready. The app never auto-increases weight.
+Pump is shown in the feedback summary but doesn't change the set count.
+
+**Weights stay the same** - you manually increase weight when you're ready. The app never
+auto-increases weight; it suggests it when your first set reaches 15 reps.
 
 ### Exercise Rotation
 
-The app rotates through exercises automatically:
+Each session combines three rotations, repeating every 12 sessions:
 
-- **Hamstrings**: Romanian deadlifts (50 lb starting weight) on push/chest days; leg curls on pull/back days
-- **Upper**: Push day (Chest/Triceps) alternates with Pull day (Back/Biceps)
-- **Every session**: Lateral raises for shoulders
+- **Legs**: Quads (Leg Extension) -> Hamstrings -> Glutes (Hip Thrust). Hamstrings is
+  Romanian Deadlift on push days and Leg Curl on pull days
+- **Upper**: Push day (Chest/Triceps) alternates with Pull day (Back/Biceps). The pull
+  day's main lift alternates Lat Pulldown and Cable Row
+- **Shoulders, every session**: alternates Dumbbell Lateral Raise and Dumbbell Upright Row
 
 ## Tech Stack
 
@@ -81,7 +88,7 @@ Program (1) ─── (*) Workout (1) ─── (*) WorkoutExercise ─── Ex
 
 - **Session**: A single workout instance with `rotation_index` to track exercise rotation
 - **Set**: Logged set with `weight`, `reps`, `logged_at`
-- **Feedback**: Per muscle group with `soreness`, `pump`, `workload` (1-4 scale)
+- **Feedback**: Per muscle group with `soreness` (1-4), `recovery_days`, `pump` and `workload` (1-5)
 
 The schema lives in `frontend/src/server/migrations/` as plain SQL files, applied in name
 order by `npm run migrate` and recorded in the `schema_migrations` table.
