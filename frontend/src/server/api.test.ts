@@ -117,4 +117,30 @@ describe.skipIf(!enabled)("Next.js API matches the recorded API behaviour", () =
       }
     }, 120_000);
   }
+
+  it("feedback edit recomputes recovery days unless still 'Healed a while ago'", async () => {
+    await resetDatabase();
+    const { json } = await send({ type: "request", method: "GET", path: "/api/sessions/current", status: 200 });
+    const session_id = (json as { session_id: number }).session_id;
+    const post = (path: string, body: object) =>
+      send({ type: "request", method: "POST", path, body: { session_id, ...body }, status: 200 });
+    const recovery = async (mg: string) => {
+      const client = new Client({ connectionString: testUrl });
+      await client.connect();
+      try {
+        const { rows } = await client.query(
+          "SELECT recovery_days FROM feedback WHERE session_id = $1 AND muscle_group = $2", [session_id, mg]);
+        return rows[0].recovery_days;
+      } finally {
+        await client.end();
+      }
+    };
+    const full = { pump: 2, workload: 2 };
+    await post("/api/feedback/soreness", { muscle_group: "Chest", soreness: 1 });
+    await post("/api/feedback/muscle-group", { muscle_group: "Chest", soreness: 2, ...full });
+    expect(await recovery("Chest")).toBeNull();
+    await post("/api/feedback/soreness", { muscle_group: "Back", soreness: 2, recovery_days: 3 });
+    await post("/api/feedback/muscle-group", { muscle_group: "Back", soreness: 2, ...full });
+    expect(await recovery("Back")).toBe(3);
+  }, 120_000);
 });

@@ -325,6 +325,10 @@ export function ExerciseSets({
                     }
                   : setRow
               );
+              // Re-logging an earlier set must not overwrite plans that follow a later one.
+              if (marked.some((setRow) => setRow.logged && setRow.set_number > setNumber)) {
+                return marked;
+              }
               // Preserve exact prior-session or manually edited reps. Only generated
               // recommendations continue to follow the newly logged performance.
               return marked.map((setRow) => {
